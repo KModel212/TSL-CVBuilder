@@ -76,7 +76,10 @@ def _sha256(path: Path) -> str:
 
 
 def model_path() -> Path:
-    """Path to the verified .task model; downloads it once into the cache dir."""
+    """Path to the verified .task model; downloads it once into the cache dir
+    (TSL_MODEL_CACHE from the environment or .env, else ~/.cache/tsl)."""
+    from tsl import config  # noqa: F401 - loads .env, so TSL_MODEL_CACHE applies
+
     cache = Path(os.environ.get(MODEL_CACHE_ENV, "~/.cache/tsl")).expanduser()
     path = cache / "holistic_landmarker.task"
     if not path.exists():
