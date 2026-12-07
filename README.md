@@ -59,7 +59,10 @@ logits/               <pipeline>_<owner>_seed<n>_{val,test}_logits.npy
 
 ## Rules
 
-- Official signer-independent split: 3,327 train / 468 val / 357 test.
+- Official split: 3,327 train / 468 val / 357 test. It is signer-disjoint **per sign** only: within a gloss,
+  val/test signers never appear in train, but signers (filename prefix 01-29) overlap across glosses.
+  Do not call results "unseen signers" without this caveat.
+- Fixed orders (`src/tsl/data.py`): class index sorted by gloss ID, clips sorted by `video_id`. Logits follow them.
 - Tune on validation only. Run test once per final model.
 - Report top-1, top-5, ms/clip (batch 1, after warm-up, hardware noted), params.
 

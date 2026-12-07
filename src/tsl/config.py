@@ -31,5 +31,9 @@ def raw_dir() -> Path:
 
 
 def keypoints_dir() -> Path:
-    """MediaPipe Holistic cache: TSL_DATA_ROOT/keypoints/mediapipe/."""
+    """MediaPipe Holistic cache: TSL_KEYPOINTS_DIR if set (e.g. a local copy on Colab),
+    else TSL_DATA_ROOT/keypoints/mediapipe/."""
+    override = os.environ.get("TSL_KEYPOINTS_DIR")
+    if override:
+        return Path(override).expanduser()
     return data_root() / "keypoints" / "mediapipe"
