@@ -1,9 +1,6 @@
 # Shared code needs one review from someone other than the author.
-/src/tsl/            @NoHaxJustTuL
+/src/tsl/            @NoHaxJustTuL @KModel212 @Denchanon
 /pipelines/a_stgcn/  @NoHaxJustTuL
-
-# TODO: fill in GitHub handles, then uncomment.
-# /pipelines/b_rgb/    @MEMBER2
-# /pipelines/c_light/  @MEMBER3
-# /demo/               @MEMBER3
-# /src/tsl/            @MEMBER2 @MEMBER3
+/pipelines/b_rgb/    @KModel212
+/pipelines/c_light/  @Denchanon
+/demo/               @Denchanon

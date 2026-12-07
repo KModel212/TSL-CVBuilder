@@ -1,1 +1,1 @@
-"""Weighted softmax fusion of A + B (+C) logits; weights chosen on validation only."""
+"""Deferred placeholder for cross-pipeline fusion; not implemented."""

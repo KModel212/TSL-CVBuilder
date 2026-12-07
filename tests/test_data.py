@@ -1,16 +1,16 @@
-"""Split loader on the committed tsl_one_s_dataset.json (labels only, no signer data)."""
+"""Split loader on the committed data/tsl_one_s_dataset.json metadata."""
 
 from tsl import data
 
 
-def test_classes_sorted_by_gloss_id():
+def test_classes_follow_shared_manifest_order():
     cls = data.classes()
     assert len(cls) == 184 and len(set(cls)) == 184
-    first = {}
-    for c in data.load_split("train") + data.load_split("val") + data.load_split("test"):
-        first.setdefault(c.label, data.gloss_id(c.video_id))
-    ids = [first[i] for i in range(184)]
-    assert ids == sorted(ids)
+    if data.MANIFEST_JSON.exists():
+        expected = data.load_manifest(data.MANIFEST_JSON)["classes"]
+    else:
+        expected = [entry["gloss"] for entry in data.read_json(data.DATASET_JSON)]
+    assert cls == tuple(expected)
 
 
 def test_official_counts_and_order():

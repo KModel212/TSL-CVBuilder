@@ -4,12 +4,15 @@ version = "0.1.0"
 description = "Thai Sign Language recognition from raw video (TSL-ONE-S)"
 requires-python = ">=3.10"
 dependencies = [
-    "numpy",
+    "numpy>=1.24",
     "pyyaml",
     "python-dotenv",
     "tqdm",
     "torch",
 ]
+
+[project.scripts]
+tsl-evaluate = "tsl.metrics:main"
 
 [project.optional-dependencies]
 skeleton = []

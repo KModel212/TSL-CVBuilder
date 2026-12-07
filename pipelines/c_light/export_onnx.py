@@ -1,1 +1,1 @@
-"""Export the C model to ONNX and measure ms/clip on the demo laptop CPU (target < 10 ms)."""
+"""Planned ONNX export for Pipeline C, owned by Denchanon; not implemented."""

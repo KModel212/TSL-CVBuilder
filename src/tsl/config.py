@@ -1,6 +1,7 @@
 """Paths and config loading.
 
 Implemented: TSL_DATA_ROOT from the environment / .env, and the data paths below.
+The scoring CLI still uses explicit paths; it does not call this config loader.
 
 TODO:
 - Expose crops/, checkpoints/<run>/, logits/.
@@ -21,7 +22,9 @@ def data_root() -> Path:
     """TSL_DATA_ROOT, from the environment or .env. Raises if unset."""
     root = os.environ.get("TSL_DATA_ROOT")
     if not root:
-        raise RuntimeError("TSL_DATA_ROOT is not set: copy .env.example to .env and set it.")
+        raise RuntimeError(
+            "TSL_DATA_ROOT is not set: copy .env.example to .env and set it."
+        )
     return Path(root).expanduser()
 
 

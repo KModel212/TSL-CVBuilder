@@ -1,7 +1,10 @@
-"""Pipeline A: multi-stream ST-GCN: training entry point.
+"""Pipeline A: multi-stream ST-GCN: planned training entry point (not implemented).
 
 TODO:
-- Parse --config, build dataset/model, train with tsl.training (auto-resume).
-- Evaluate on val; run test ONCE for final models.
-- Save logits with tsl.logits, append a row with tsl.results.
+- Parse --config and build the dataset/model with the shared training helpers.
+- Use data/manifests/evaluation-confirmed.json via tsl.data.load_manifest.
+- Choose checkpoints/settings on validation; run test inference once per final model per seed.
+- Export val/test logits with tsl.logits.export_logits.
+- Compute reports with tsl.metrics.score and persist/log them with tsl.results.save_result.
+- Follow docs/scoring.md for final measurements and validation provenance locking.
 """
