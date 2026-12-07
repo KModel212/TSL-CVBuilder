@@ -29,7 +29,14 @@ docs/           proposal, data check notes
 pip install -e ".[skeleton,dev]"   # A / C
 pip install -e ".[rgb]"            # B
 pip install -e ".[demo]"           # live demo
+pip install -e ".[preprocess]"     # MediaPipe extraction (mediapipe==1.3.0, same as demo)
 cp .env.example .env               # set TSL_DATA_ROOT
+```
+
+Extract keypoints once (resumable; writes `keypoints/mediapipe/<video_id>.npy` + `manifest.json`):
+
+```bash
+python -m preprocess.extract_mediapipe --src /path/to/raw --workers 8
 ```
 
 Python >= 3.10. Train on free Colab or Kaggle with the launchers in `notebooks/`. Pick whichever you like.
