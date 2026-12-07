@@ -1,19 +1,17 @@
-"""Shared helpers for Pipeline C: paths, config, seeding, metrics, logits, results log.
+"""Helpers for Pipeline C that src/tsl does not have yet: config overrides, seeding and
+RNG state for resume, a quick timing helper, checkpoint paths.
 
-Temporary home: these belong in src/tsl/ (config.py, metrics.py, logits.py, results.py,
-training.py). They live here so Pipeline C can run before the shared code is reviewed.
-Move them to src/tsl/ in a reviewed PR once the team agrees on the interface.
+Data, split order, keypoint preparation, logits and scoring come from src/tsl
+(tsl.config, tsl.data, tsl.keypoints, tsl.logits, tsl.metrics).
 """
 
 from __future__ import annotations
 
-import csv
 import os
 import platform
 import random
 import time
 from collections.abc import Callable
-from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -21,40 +19,18 @@ import numpy as np
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-DATASET_JSON = ROOT / "tsl_one_s_dataset.json"
-RESULTS_CSV = ROOT / "results" / "runs.csv"
 
 
 # ---------------------------------------------------------------- paths
-
-
-def data_root(override: str | os.PathLike | None = None) -> Path:
-    """TSL_DATA_ROOT from the argument, the environment, or .env at the repo root."""
-    if override:
-        return Path(override).expanduser()
-    if not os.environ.get("TSL_DATA_ROOT"):
-        try:
-            from dotenv import load_dotenv
-
-            load_dotenv(ROOT / ".env")
-        except ImportError:
-            pass
-    value = os.environ.get("TSL_DATA_ROOT")
-    if not value:
-        raise SystemExit("TSL_DATA_ROOT is not set: copy .env.example to .env or pass --data-root")
-    return Path(value).expanduser()
-
-
-def keypoint_dir(root: Path) -> Path:
-    return root / "keypoints" / "mediapipe"
 
 
 def checkpoint_dir(root: Path, run_name: str) -> Path:
     return root / "checkpoints" / run_name
 
 
-def logits_path(root: Path, split: str, owner: str, seed: int) -> Path:
-    return root / "logits" / f"c_{owner}_seed{seed}_{split}_logits.npy"
+def logits_dir(root: Path, run_name: str) -> Path:
+    """tsl.logits.export_logits refuses to overwrite, so each run gets its own folder."""
+    return root / "logits" / run_name
 
 
 # ---------------------------------------------------------------- config
@@ -114,12 +90,7 @@ def set_rng_state(state: dict) -> None:
         torch.cuda.set_rng_state_all(state["cuda"])
 
 
-# ---------------------------------------------------------------- metrics (proposal 3.4)
-
-
-def topk_accuracy(logits: np.ndarray, labels: np.ndarray, k: int) -> float:
-    top = np.argsort(-logits, axis=1)[:, :k]
-    return float(np.mean(np.any(top == labels[:, None], axis=1)))
+# ---------------------------------------------------------------- timing
 
 
 def count_params(model) -> int:
@@ -132,33 +103,10 @@ def hardware() -> str:
 
 
 def benchmark_ms(fn: Callable[[], Any], warmup: int = 10, n: int = 100) -> float:
-    """Mean ms per call, batch size 1, after warm-up (proposal 3.4)."""
+    """Quick mean ms per call (development only; reported numbers come from benchmark.py)."""
     for _ in range(warmup):
         fn()
     t0 = time.perf_counter()
     for _ in range(n):
         fn()
     return (time.perf_counter() - t0) * 1000 / n
-
-
-# ---------------------------------------------------------------- outputs
-
-
-def save_logits(root: Path, split: str, logits: np.ndarray, owner: str, seed: int) -> Path:
-    """Logits in split order (see split.py) for fusion."""
-    path = logits_path(root, split, owner, seed)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    np.save(path, logits.astype(np.float32))
-    return path
-
-
-def append_result(row: dict) -> None:
-    """Add one row to results/runs.csv; columns follow the file's header."""
-    with open(RESULTS_CSV, encoding="utf-8") as f:
-        header = next(csv.reader(f))
-    unknown = set(row) - set(header)
-    if unknown:
-        raise ValueError(f"Unknown results columns: {sorted(unknown)}")
-    row = {"date": date.today().isoformat(), **row}
-    with open(RESULTS_CSV, "a", encoding="utf-8", newline="") as f:
-        csv.DictWriter(f, fieldnames=header).writerow(row)

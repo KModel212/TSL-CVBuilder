@@ -1,13 +1,15 @@
 """Pipeline C training entry point.
 
     python -m pipelines.c_light.train --config configs/c_light.yaml [--set key=value ...]
-        [--data-root DIR] [--test [--force]] [--log --note "what changed"] [--stop-after N]
+        [--data-root DIR] [--manifest PATH] [--stop-after N] [--test]
 
-- Trains on the official train split, picks best.pt on VALIDATION top-1 only.
-- Saves TSL_DATA_ROOT/checkpoints/<run_name>/last.pt every epoch and resumes from it
-  automatically (Colab / Kaggle sessions die). --stop-after N ends this session after N epochs.
-- At the end: val logits + top-1 / top-5, params, CPU ms/clip. --test runs the test set ONCE
-  (refuses if its logits already exist, unless --force). --log adds a row to results/runs.csv.
+- Data: the shared MediaPipe cache through tsl.keypoints.load_split_keypoints (split order
+  and labels from tsl.data, i.e. data/manifests/evaluation-confirmed.json when present).
+- Picks best.pt on VALIDATION top-1 only. Saves TSL_DATA_ROOT/checkpoints/<run_name>/last.pt
+  every epoch and resumes from it automatically. --stop-after N ends this session after N epochs.
+- At the end: exports the best model's val logits with tsl.logits.export_logits to
+  TSL_DATA_ROOT/logits/<run_name>/ and prints the `python -m tsl.metrics score` command.
+  --test also exports the test logits (once per final model: export_logits refuses to overwrite).
 - Distillation: set distill.teacher to a .npy of teacher probabilities (see README.md).
 """
 
@@ -15,6 +17,9 @@ from __future__ import annotations
 
 import argparse
 import copy
+import os
+import shlex
+from pathlib import Path
 
 import numpy as np
 import torch
@@ -22,38 +27,30 @@ import torch.nn.functional as F
 from torch.utils.data import DataLoader
 
 from .common import (
-    append_result,
     benchmark_ms,
     checkpoint_dir,
     count_params,
-    data_root,
     hardware,
-    keypoint_dir,
     load_config,
-    logits_path,
+    logits_dir,
     rng_state,
-    save_logits,
     seed_everything,
     set_rng_state,
-    topk_accuracy,
 )
 from .dataset import KeypointDataset
 from .features import feature_cfg, feature_dim
 from .model import build_model
-from .split import keep_available, load_split
 
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--config", default="configs/c_light.yaml")
     p.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE", help="override config values")
-    p.add_argument("--data-root", help="default: TSL_DATA_ROOT")
+    p.add_argument("--data-root", help="default: TSL_DATA_ROOT (keypoints: TSL_KEYPOINTS_DIR if set)")
+    p.add_argument("--manifest", help="shared split manifest (default: data/manifests/evaluation-confirmed.json)")
     p.add_argument("--device", help="cpu, cuda or mps (default: cuda if available, else cpu)")
     p.add_argument("--stop-after", type=int, help="train at most N epochs in this session")
-    p.add_argument("--test", action="store_true", help="evaluate the test set once (final models only)")
-    p.add_argument("--force", action="store_true", help="allow --test when test logits already exist")
-    p.add_argument("--log", action="store_true", help="append a row to results/runs.csv")
-    p.add_argument("--note", default="", help="'what_changed' column for --log")
+    p.add_argument("--test", action="store_true", help="export test logits once (final models only)")
     return p.parse_args()
 
 
@@ -100,63 +97,104 @@ def predict(model, loader, device) -> np.ndarray:
     return torch.cat(out).numpy()
 
 
-def full_split_logits(logits: np.ndarray, kept_rows: list[int], n_total: int) -> np.ndarray:
-    """Logits in full JSON split order; clips with no keypoints get NaN rows."""
-    full = np.full((n_total, logits.shape[1]), np.nan, np.float32)
-    full[kept_rows] = logits
-    return full
+def top1(logits: np.ndarray, labels: np.ndarray) -> float:
+    return float(np.mean(logits.argmax(1) == labels)) if len(labels) else 0.0
 
 
-def load_teacher(cfg: dict, n_train_total: int, kept_rows: list[int]) -> np.ndarray | None:
+def load_teacher(cfg: dict, video_ids: list[str]) -> np.ndarray | None:
+    """Teacher rows follow the full train split of tsl.data.load_split (video_id order)."""
     path = (cfg.get("distill") or {}).get("teacher")
     if not path:
         return None
+    from tsl import data
+
+    order = [c.video_id for c in data.load_split("train")]
     probs = np.load(path).astype(np.float32)
-    if probs.shape[0] != n_train_total:
-        raise SystemExit(f"teacher {path}: {probs.shape[0]} rows, train split has {n_train_total}")
-    return probs[kept_rows]
+    if probs.shape[0] != len(order):
+        raise SystemExit(f"teacher {path}: {probs.shape[0]} rows, train split has {len(order)}")
+    row = {vid: i for i, vid in enumerate(order)}
+    return probs[[row[v] for v in video_ids]]
+
+
+def logits_file(out_dir: Path, cfg: dict, split: str) -> Path:
+    from tsl.logits import run_prefix
+
+    prefix = run_prefix(cfg["pipeline"], cfg["owner"], int(cfg["seed"]), split)
+    return out_dir / f"{prefix}_logits.npy"
+
+
+def export(logits, clips, classes, cfg: dict, split: str, manifest: Path, out_dir: Path) -> Path:
+    from tsl.logits import export_logits
+
+    paths = export_logits(
+        logits.astype(np.float32), [c.video_id for c in clips], classes,
+        manifest_path=manifest, split=split, output_dir=out_dir,
+        pipeline=cfg["pipeline"], owner=cfg["owner"], seed=int(cfg["seed"]),
+    )
+    return paths["logits"]
+
+
+def score_command(cfg: dict, split: str, manifest: Path, logits: Path, best: Path, params: int) -> str:
+    from tsl.data import file_sha256
+
+    args = [
+        "python", "-m", "tsl.metrics", "score", "--manifest", str(manifest), "--logits", str(logits),
+        "--split", split, "--pipeline", cfg["pipeline"], "--owner", cfg["owner"],
+        "--seed", str(cfg["seed"]), "--model-name", cfg["run_name"],
+        "--checkpoint-id", file_sha256(best), "--parameters", str(params), "--input-type", "keypoints",
+        "--output-dir", str(logits.parent / "reports"),
+    ]
+    return shlex.join(args)
 
 
 def main() -> None:
     args = parse_args()
     cfg = load_config(args.config, args.set)
-    seed, owner, run_name = int(cfg.get("seed", 0)), str(cfg.get("owner", "me")), cfg["run_name"]
+    cfg.setdefault("pipeline", "C")
+    cfg.setdefault("owner", "Denchanon")
+    cfg.setdefault("seed", 0)
+    seed, run_name = int(cfg["seed"]), cfg["run_name"]
     seed_everything(seed)
     device = torch.device(args.device or ("cuda" if torch.cuda.is_available() else "cpu"))
+    if args.data_root:
+        os.environ["TSL_DATA_ROOT"] = args.data_root
 
-    root = data_root(args.data_root)
-    kdir = keypoint_dir(root)
-    labels, splits = load_split()
-    sets = {}
-    for name in ("train", "val") + (("test",) if args.test else ()):
-        clips = splits[name]
-        kept = keep_available(clips, kdir, name)
-        index = {c: i for i, c in enumerate(clips)}
-        sets[name] = (kept, [index[c] for c in kept], len(clips))
+    from tsl import config as tsl_config
+    from tsl import data
+    from tsl.keypoints import load_split_keypoints
 
+    root = tsl_config.data_root()
+    manifest = Path(args.manifest) if args.manifest else data.MANIFEST_JSON
+    out_dir = logits_dir(root, run_name)
     if args.test:
-        test_out = logits_path(root, "test", owner, seed)
-        if test_out.exists() and not args.force:
-            raise SystemExit(f"{test_out} exists: the test set runs once per final model (use --force)")
+        if not manifest.exists():
+            raise SystemExit(f"--test needs the shared manifest {manifest} (ask the data lead; see docs/scoring.md)")
+        if logits_file(out_dir, cfg, "test").exists():
+            raise SystemExit(f"{logits_file(out_dir, cfg, 'test')} exists: the test set runs once per final model")
 
-    teacher = load_teacher(cfg, sets["train"][2], sets["train"][1])
-    train_ds = KeypointDataset(sets["train"][0], kdir, cfg, train=True, teacher=teacher)
-    val_ds = KeypointDataset(sets["val"][0], kdir, cfg, train=False)
+    fc = feature_cfg(cfg)
+    classes = list(data.classes())
+    sets = {name: load_split_keypoints(name, fc["joints"]) for name in ("train", "val")}
+    train_clips, train_arrays = sets["train"]
+    val_clips, val_arrays = sets["val"]
+    teacher = load_teacher(cfg, [c.video_id for c in train_clips])
+    train_ds = KeypointDataset(train_arrays, [c.label for c in train_clips], cfg, train=True, teacher=teacher)
+    val_ds = KeypointDataset(val_arrays, [c.label for c in val_clips], cfg, train=False)
     train_loader = make_loader(train_ds, cfg, shuffle=True)
     val_loader = make_loader(val_ds, cfg, shuffle=False)
-    y_val = np.array([c.label for c in sets["val"][0]])
+    y_val = np.array([c.label for c in val_clips])
 
     in_dim = feature_dim(cfg)
-    model = build_model(cfg, in_dim, len(labels)).to(device)
+    model = build_model(cfg, in_dim, len(classes)).to(device)
     o = cfg["optimizer"]
     opt = torch.optim.AdamW(model.parameters(), lr=o["lr"], weight_decay=o.get("weight_decay", 0.0))
     sched = make_scheduler(opt, cfg, len(train_loader))
-    print(f"[c_light] {cfg.get('model', 'cnn1d')}: {count_params(model):,} params, input {in_dim}, "
-          f"train {len(train_ds)} / val {len(val_ds)} clips, device {device}")
+    print(f"[c_light] {cfg.get('model', 'cnn1d')}: {count_params(model):,} params, "
+          f"joints {fc['joints']}, input {in_dim}, train {len(train_ds)} / val {len(val_ds)} clips, device {device}")
 
     ckpt_dir = checkpoint_dir(root, run_name)
     ckpt_dir.mkdir(parents=True, exist_ok=True)
-    meta = {"cfg": cfg, "features": feature_cfg(cfg), "in_dim": in_dim, "labels": labels}
+    meta = {"cfg": cfg, "features": fc, "in_dim": in_dim, "labels": classes}
     start, best = 0, -1.0
     last_path = ckpt_dir / "last.pt"
     if last_path.exists():
@@ -186,7 +224,7 @@ def main() -> None:
             sched.step()
             total += loss.item() * len(x)
             n += len(x)
-        val_top1 = topk_accuracy(predict(model, val_loader, device), y_val, 1)
+        val_top1 = top1(predict(model, val_loader, device), y_val)
         improved = val_top1 > best
         if improved:
             best = val_top1
@@ -202,50 +240,47 @@ def main() -> None:
         print(f"[c_light] stopped after epoch {end}; run the same command again to resume")
         return
 
-    best_state = torch.load(ckpt_dir / "best.pt", map_location=device, weights_only=False)
-    model.load_state_dict(best_state["model"])
-    val_logits = predict(model, val_loader, device)
-    save_logits(root, "val", full_split_logits(val_logits, sets["val"][1], sets["val"][2]), owner, seed)
-    result = {
-        "val_top1": topk_accuracy(val_logits, y_val, 1),
-        "val_top5": topk_accuracy(val_logits, y_val, 5),
-        "params": count_params(model),
-    }
+    from tsl.metrics import metrics
 
+    best_path = ckpt_dir / "best.pt"
+    best_state = torch.load(best_path, map_location=device, weights_only=False)
+    model.load_state_dict(best_state["model"])
+    params = count_params(model)
+    val_logits = predict(model, val_loader, device)
+    m = metrics(val_logits, y_val)
     cpu_model = copy.deepcopy(model).cpu().eval()
-    example = val_ds[0][0][None] if len(val_ds) else torch.zeros(1, cfg.get("frames", 32), in_dim)
+    example = val_ds[0][0][None]
     with torch.no_grad():
-        result["ms_per_clip"] = benchmark_ms(lambda: cpu_model(example))
+        ms = benchmark_ms(lambda: cpu_model(example))
+    print(f"[c_light] best epoch {best_state['epoch'] + 1}: val top-1 {m['top1_pct']:.2f}%  "
+          f"top-5 {m['top5_pct']:.2f}%  params {params:,}  ~{ms:.2f} ms/clip (quick CPU check, {hardware()})")
+
+    if not manifest.exists():
+        print(f"[c_light] no shared manifest at {manifest}: logits not exported. "
+              "Get data/manifests/evaluation-confirmed.json from the data lead (docs/scoring.md).")
+        return
+
+    to_score = []
+    val_file = logits_file(out_dir, cfg, "val")
+    if val_file.exists():
+        print(f"[c_light] val logits already exported: {val_file}")
+    else:
+        val_file = export(val_logits, val_clips, classes, cfg, "val", manifest, out_dir)
+        print(f"[c_light] val logits: {val_file}")
+    to_score.append(("val", val_file))
 
     if args.test:
-        kept, rows, n_total = sets["test"]
-        test_ds = KeypointDataset(kept, kdir, cfg, train=False)
+        test_clips, test_arrays = load_split_keypoints("test", fc["joints"])
+        test_ds = KeypointDataset(test_arrays, [c.label for c in test_clips], cfg, train=False)
         test_logits = predict(model, make_loader(test_ds, cfg, shuffle=False), device)
-        y_test = np.array([c.label for c in kept])
-        save_logits(root, "test", full_split_logits(test_logits, rows, n_total), owner, seed)
-        result["test_top1"] = topk_accuracy(test_logits, y_test, 1)
-        result["test_top5"] = topk_accuracy(test_logits, y_test, 5)
+        test_file = export(test_logits, test_clips, classes, cfg, "test", manifest, out_dir)
+        print(f"[c_light] test logits: {test_file}")
+        to_score.append(("test", test_file))
 
-    print(f"[c_light] best epoch {best_state['epoch'] + 1}: "
-          + "  ".join(f"{k} {v:.4f}" if isinstance(v, float) else f"{k} {v:,}" for k, v in result.items())
-          + f"  (CPU: {hardware()})")
-
-    if args.log:
-        append_result({
-            "who": owner,
-            "pipeline": "C",
-            "input": "kp",
-            "what_changed": args.note,
-            "seeds": seed,
-            "val_top1": f"{result['val_top1']:.4f}",
-            "test_top1": f"{result['test_top1']:.4f}" if "test_top1" in result else "",
-            "test_top5": f"{result['test_top5']:.4f}" if "test_top5" in result else "",
-            "ms_per_clip": f"{result['ms_per_clip']:.2f}",
-            "hardware": hardware(),
-            "params": result["params"],
-            "notes": f"{cfg.get('model', 'cnn1d')} frames={cfg.get('frames', 32)} run={run_name}",
-        })
-        print("[c_light] row added to results/runs.csv")
+    print("[c_light] score and log to results/runs.csv with (see docs/scoring.md; final reports also "
+          "need --benchmark from pipelines.c_light.benchmark):")
+    for split, path in to_score:
+        print("  " + score_command(cfg, split, manifest, path, best_path, params))
 
 
 if __name__ == "__main__":

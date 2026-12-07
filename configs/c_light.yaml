@@ -1,11 +1,12 @@
 # Starting values from the proposal (Section 6), all [GUESS]
 run_name: c_light_cnn       # checkpoints/<run_name>/ ; change it when you change the config
-owner: denchanon            # logits file name: c_<owner>_seed<n>_{val,test}_logits.npy
+pipeline: C                 # scoring tokens (docs/scoring.md): logits C_Denchanon_seed<n>_{val,test}_logits.npy
+owner: Denchanon
 keypoints: mediapipe
 
 # input features (features.py); stored in the checkpoint, the demo reads them from there
+joints: upper68             # tsl.keypoints.JOINT_SETS: upper68 | mp75 (the web demo reads this too)
 frames: 32
-points: upper               # upper = pose 0-24 + both hands (67 points); all = 75 points
 use_z: false                # MediaPipe z is noisy
 motion: true                # add frame-to-frame differences
 conf_threshold: 0.5         # points below this become zeros
@@ -22,18 +23,18 @@ schedule: cosine            # cosine | one_cycle | constant
 label_smoothing: 0.1
 epochs: 80
 batch_size: 64
-workers: 0                  # DataLoader workers (0 keeps one in-memory cache)
-cache: true                 # keep loaded .npy in memory
+workers: 0                  # DataLoader workers (clips are already in memory)
 
-augment:                    # training only; no horizontal flip (would need a hand swap)
+augment:                    # training only
   rotate_deg: 15
   scale: [0.85, 1.15]
   shear: 0.15
   temporal_crop: [0.8, 1.0]
   hand_drop: 0.1
+  hflip: 0.0                # mirror with the hands swapped (tsl.keypoints.hflip)
 
 distill:                    # proposal 7b; off until the A+B teacher exists
-  teacher: null             # .npy (3327, 184) teacher probabilities in train split order
+  teacher: null             # .npy (3327, 184) teacher probabilities, tsl.data.load_split('train') order
   alpha: 0.7                # weight of the teacher loss
   temperature: 2.0          # the temperature the teacher probabilities were softened with
 

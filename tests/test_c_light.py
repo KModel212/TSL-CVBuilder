@@ -1,95 +1,106 @@
-"""Pipeline C checks that need no real data (fake keypoints only)."""
+"""Pipeline C checks that need no real data (fake keypoints only).
+
+Keypoint preparation itself (aspect, centring, gaps, flips) is tested in tests/test_keypoints.py.
+"""
 
 from __future__ import annotations
-
-import json
 
 import numpy as np
 import pytest
 import torch
+from torch import nn
 
-from pipelines.c_light.dataset import KeypointDataset
-from pipelines.c_light.features import (
-    LEFT_HAND,
-    RIGHT_HAND,
-    clip_features,
-    feature_dim,
-    normalize,
-    sample_indices,
-)
+from pipelines.c_light.dataset import AUGMENT_DEFAULTS, KeypointDataset, augment
+from pipelines.c_light.features import clip_features, feature_dim, hand_columns, temporal_crop, to_features
 from pipelines.c_light.make_fake_keypoints import fake_clip
-from pipelines.c_light.model import build_model
-from pipelines.c_light.split import EXPECTED, Clip, load_split
+from pipelines.c_light.model import DepthwiseTemporalConv, build_model
+from tsl import data
+from tsl import keypoints as tsl_kp
 
-CFG = {"frames": 32, "points": "upper", "use_z": False, "motion": True, "conf_threshold": 0.5,
+CFG = {"joints": "upper68", "frames": 32, "use_z": False, "motion": True, "conf_threshold": 0.5,
        "embed_dim": 32, "blocks": 2, "kernel": 5, "dropout": 0.1, "gru": {"hidden": 32, "layers": 2}}
 NUM_CLASSES = 184
+W, H = 420, 600  # portrait, like TSL-ONE-S
 
 
-def _clip(label: int = 3, aspect: float = 0.7, seed: int = 0) -> np.ndarray:
-    return fake_clip(label, np.random.default_rng(seed), aspect)
+def _raw(label: int = 3, seed: int = 0, w: int = W, h: int = H) -> np.ndarray:
+    """Fake (T, 553, 4) MediaPipe cache clip."""
+    return fake_clip(label, np.random.default_rng(seed), w / h)
 
 
-def test_split_sizes_and_signers():
-    labels, splits = load_split()
-    assert len(labels) == NUM_CLASSES
-    assert {s: len(c) for s, c in splits.items()} == EXPECTED
-    # per gloss, each (signer, gloss) pair is in one split only
-    pairs = {s: {(c.signer, c.label) for c in clips} for s, clips in splits.items()}
-    assert not (pairs["train"] & pairs["val"] or pairs["train"] & pairs["test"]
-                or pairs["val"] & pairs["test"])
-
-
-def test_normalize_ignores_shift_and_zoom():
-    kp = _clip()
-    moved = kp.copy()
-    seen = moved[..., 3] > 0
-    moved[..., :2] = np.where(seen[..., None], moved[..., :2] * 0.8 + 0.05, 0.0)
-    moved[..., 2] = np.where(seen, moved[..., 2] * 0.8, 0.0)
-    a, va = normalize(kp, aspect=0.7)
-    b, vb = normalize(moved, aspect=0.7)
-    assert (va == vb).all()
-    np.testing.assert_allclose(a, b, atol=1e-4)
-
-
-def test_normalize_uses_aspect_ratio():
-    """The same body in a portrait and a landscape frame gives the same features."""
-    kp = _clip(aspect=0.6)
-    seen = kp[..., 3] > 0
-    # re-express the portrait (aspect 0.6) image in a wider frame (aspect 1.2) of the same height
-    wide = kp.copy()
-    wide[..., 0] = np.where(seen, kp[..., 0] * 0.5 + 0.25, 0.0)
-    wide[..., 2] = np.where(seen, kp[..., 2] * 0.5, 0.0)
-    a, _ = normalize(kp, aspect=0.6)
-    b, _ = normalize(wide, aspect=1.2)
-    np.testing.assert_allclose(a, b, atol=1e-4)
-
-
-def test_hands_stay_on_their_side():
-    kp = _clip(label=0)
-    pts, valid = normalize(kp, aspect=0.7)
-    # the left shoulder (11) is the signer's left: positive x after normalisation
-    assert pts[valid[:, 11], 11, 0].mean() > 0
-    assert pts[valid[:, 12], 12, 0].mean() < 0
-    # missing hand points stay exactly zero
-    assert (pts[~valid] == 0).all()
-    assert LEFT_HAND[0] == 33 and RIGHT_HAND[0] == 54
-
-
-def test_sample_indices():
-    assert list(sample_indices(32, 32)) == list(range(32))  # demo clips pass through unchanged
-    idx = sample_indices(10, 32)
-    assert len(idx) == 32 and idx.min() == 0 and idx.max() == 9
-    idx = sample_indices(100, 32, np.random.default_rng(0))
-    assert len(idx) == 32 and idx.max() - idx.min() >= 0.8 * 99 - 1
+def _prepared(label: int = 3, seed: int = 0) -> np.ndarray:
+    return tsl_kp.prepare(_raw(label, seed), W, H, CFG["joints"])
 
 
 def test_feature_shape():
-    x = clip_features(_clip(), CFG, aspect=0.7)
-    assert x.shape == (32, feature_dim(CFG)) == (32, 67 * 2 * 2 + 2)
+    x = clip_features(_prepared(), CFG)
+    assert x.shape == (32, feature_dim(CFG)) == (32, 68 * 2 * 2 + 2)
     assert np.isfinite(x).all()
-    empty = clip_features(np.zeros((5, 75, 4), np.float32), CFG)  # nobody in view
-    assert empty.shape == (32, feature_dim(CFG)) and np.isfinite(empty).all()
+    # nobody in view: prepare() gives all zeros, features stay finite
+    empty = clip_features(tsl_kp.prepare(np.zeros((5, 553, 4), np.float32), W, H, "upper68"), CFG)
+    assert empty.shape == (32, feature_dim(CFG)) and np.isfinite(empty).all() and not empty.any()
+
+
+def test_features_wrong_joint_count():
+    with pytest.raises(ValueError, match="joints=upper68"):
+        to_features(np.zeros((32, 75, 4), np.float32), CFG)
+
+
+def test_hand_flags_and_low_confidence():
+    clip = tsl_kp.resample(_prepared(), 32)
+    left, right = hand_columns("upper68")
+    assert len(left) == len(right) == 21
+    clip[:, left, 3] = 0.0  # left hand never seen
+    clip[:, :6, 3] = 0.2  # shoulders / elbows / wrists below conf_threshold
+    x = to_features(clip, CFG)
+    assert (x[:, -2] == 0).all()  # left hand flag
+    assert x[:, :12].sum() == 0  # their x, y became zeros
+
+
+def test_temporal_crop():
+    clip = np.arange(100, dtype=np.float32)[:, None, None] * np.ones((1, 68, 4), np.float32)
+    rng = np.random.default_rng(0)
+    for _ in range(20):
+        part = temporal_crop(clip, rng, (0.8, 1.0))
+        assert 80 <= len(part) <= 100 and (np.diff(part[:, 0, 0]) == 1).all()
+
+
+def test_demo_path_matches_training_eval_path():
+    """web/app.py: prepare(window) -> resample(frames) -> predictor; training eval: prepare(clip) ->
+    dataset resample -> features. Same raw clip, same features."""
+    raw = _raw()
+    demo_clip = tsl_kp.resample(tsl_kp.prepare(raw, W, H, CFG["joints"]), CFG["frames"])
+    ds = KeypointDataset([tsl_kp.prepare(raw, W, H, CFG["joints"])], [3], CFG, train=False)
+    np.testing.assert_array_equal(clip_features(demo_clip, CFG), ds[0][0].numpy())
+
+
+def test_same_body_portrait_and_landscape():
+    """The same signer seen in a portrait clip and a landscape webcam frame gives the same features."""
+    raw = _raw()
+    wide = raw.copy()  # same height, twice the width: x shrinks by half around the middle
+    seen = wide[..., 3] > 0
+    wide[..., 0] = np.where(seen, raw[..., 0] * 0.5 + 0.25, 0.0)
+    wide[..., 2] = np.where(seen, raw[..., 2] * 0.5, 0.0)
+    a = clip_features(tsl_kp.prepare(raw, W, H, "upper68"), CFG)
+    b = clip_features(tsl_kp.prepare(wide, 2 * W, H, "upper68"), CFG)
+    np.testing.assert_allclose(a, b, atol=1e-4)
+
+
+def test_augment_keeps_missing_points_zero():
+    clip = tsl_kp.resample(_prepared(), 32)
+    aug = {**AUGMENT_DEFAULTS, "hand_drop": 1.0, "hflip": 1.0}
+    out = augment(clip, "upper68", aug, np.random.default_rng(0))
+    left, right = hand_columns("upper68")
+    assert not out[:, np.r_[left, right]].any()
+    assert (out[out[..., 3] == 0] == 0).all()
+
+
+def test_depthwise_matches_conv1d():
+    dw = DepthwiseTemporalConv(8, 5)
+    conv = nn.Conv1d(8, 8, 5, padding=2, groups=8, bias=False)
+    conv.weight.data = dw.weight.data[:, None, :].clone()
+    x = torch.randn(2, 11, 8)
+    torch.testing.assert_close(dw(x), conv(x.transpose(1, 2)).transpose(1, 2))
 
 
 @pytest.mark.parametrize("name", ["cnn1d", "gru"])
@@ -99,38 +110,32 @@ def test_models_forward(name):
     assert out.shape == (3, NUM_CLASSES)
 
 
-def _write_data(tmp_path, n=6):
-    kdir = tmp_path / "keypoints" / "mediapipe"
-    kdir.mkdir(parents=True)
-    clips = [Clip(f"01_01_{i:04d}", i % 3) for i in range(n)]
-    sizes = {}
-    for i, c in enumerate(clips):
-        np.save(kdir / f"{c.video_id}.npy", _clip(c.label, seed=i))
-        sizes[c.video_id] = [400, 600]
-    (kdir / "sizes.json").write_text(json.dumps(sizes))
-    return kdir, clips
-
-
-def test_dataset_train_and_eval(tmp_path):
-    kdir, clips = _write_data(tmp_path)
-    teacher = np.full((len(clips), NUM_CLASSES), 1 / NUM_CLASSES, np.float32)
-    train = KeypointDataset(clips, kdir, CFG, train=True, teacher=teacher)
+def test_dataset_train_and_eval():
+    arrays = [_prepared(i % 3, seed=i) for i in range(6)]
+    labels = [i % 3 for i in range(6)]
+    teacher = np.full((6, NUM_CLASSES), 1 / NUM_CLASSES, np.float32)
+    train = KeypointDataset(arrays, labels, {**CFG, "augment": {"hflip": 0.5}}, train=True, teacher=teacher)
     x, y, i, t = train[2]
-    assert x.shape == (32, feature_dim(CFG)) and y == clips[2].label and i == 2 and t.shape == (NUM_CLASSES,)
-    ev = KeypointDataset(clips, kdir, CFG, train=False)
+    assert x.shape == (32, feature_dim(CFG)) and y == labels[2] and i == 2 and t.shape == (NUM_CLASSES,)
+    ev = KeypointDataset(arrays, labels, CFG, train=False)
     torch.testing.assert_close(ev[1][0], ev[1][0])  # deterministic without augmentation
 
 
 def _checkpoint(tmp_path, name="cnn1d"):
-    labels, _ = load_split()
+    from pipelines.c_light.features import feature_cfg
+
+    labels = list(data.classes())
     cfg = {**CFG, "model": name}
     model = build_model(cfg, feature_dim(cfg), len(labels)).eval()
-    state = {"cfg": cfg, "features": {k: cfg[k] for k in ("frames", "points", "use_z", "motion",
-                                                          "conf_threshold")},
-             "in_dim": feature_dim(cfg), "labels": labels, "model": model.state_dict()}
+    state = {"cfg": cfg, "features": feature_cfg(cfg), "in_dim": feature_dim(cfg), "labels": labels,
+             "model": model.state_dict()}
     path = tmp_path / f"{name}.pt"
     torch.save(state, path)
     return path, labels
+
+
+def _demo_clip(frames: int = 32) -> np.ndarray:
+    return tsl_kp.resample(tsl_kp.prepare(_raw()[:40], 640, 480, "upper68"), frames)
 
 
 def test_predictor_torch(tmp_path):
@@ -138,9 +143,12 @@ def test_predictor_torch(tmp_path):
 
     path, labels = _checkpoint(tmp_path)
     pred = CLightPredictor(labels, str(path))
-    top = pred.predict(_clip()[:20], top_k=5, frame_size=(640, 480))
+    top = pred.predict(_demo_clip(), top_k=5)
     probs = [p for _, p in top]
     assert len(top) == 5 and probs == sorted(probs, reverse=True) and 0 < sum(probs) <= 1 + 1e-6
+    assert pred.predict(_demo_clip(16), 5) is not None  # other frame counts are resampled
+    with pytest.raises(ValueError, match="joints: upper68"):
+        pred.predict(tsl_kp.resample(tsl_kp.prepare(_raw()[:40], 640, 480, "mp75"), 32), 5)
 
 
 @pytest.mark.parametrize("name", ["cnn1d", "gru"])
@@ -160,8 +168,8 @@ def test_onnx_matches_torch(tmp_path, name):
     got = ort.InferenceSession(str(out)).run(None, {"x": batch})[0]  # batch size is not fixed
     with torch.no_grad():
         np.testing.assert_allclose(got, model(torch.from_numpy(batch)).numpy(), atol=1e-4)
-    clip = _clip()[:40]
-    a = CLightPredictor(labels, str(path)).predict(clip, 5, (640, 480))
-    b = CLightPredictor(labels, str(out)).predict(clip, 5, (640, 480))
+    clip = _demo_clip()
+    a = CLightPredictor(labels, str(path)).predict(clip, 5)
+    b = CLightPredictor(labels, str(out)).predict(clip, 5)
     assert [g for g, _ in a] == [g for g, _ in b]
     np.testing.assert_allclose([p for _, p in a], [p for _, p in b], atol=1e-4)
