@@ -17,6 +17,7 @@ preprocess/     run once: MediaPipe extraction, upper-body crops, rest-pose trim
 pipelines/      one folder per owner: model.py, dataset.py, train.py
 fusion/         A+B fusion, teacher probabilities for distillation
 demo/           webcam sliding-window app (runs Pipeline C)
+web/            browser demo: live webcam, switch between models A / B / C
 configs/        one YAML per pipeline (starting values are [GUESS])
 notebooks/      Colab / Kaggle launchers (clone, install, set data root, run train)
 results/        runs.csv: one row per kept run
@@ -30,6 +31,7 @@ pip install -e ".[skeleton,dev]"   # A / C
 pip install -e ".[rgb]"            # B
 pip install -e ".[demo]"           # live demo
 pip install -e ".[preprocess]"     # MediaPipe extraction (mediapipe==1.3.0, same as demo)
+pip install -e ".[web]"            # browser demo (web/)
 cp .env.example .env               # set TSL_DATA_ROOT
 ```
 
@@ -40,6 +42,32 @@ python -m preprocess.extract_mediapipe --src /path/to/raw --workers 8
 ```
 
 Python >= 3.10. Train on free Colab or Kaggle with the launchers in `notebooks/`. Pick whichever you like.
+
+## Web demo
+
+A browser page that runs pipelines A / B / C live from the webcam. It shows top-1 / top-5, a history of recognised words, and MediaPipe time and model time per model, separately.
+
+```bash
+pip install -e ".[web]"
+uvicorn web.app:app --reload       # open http://localhost:8000, press Start
+```
+
+Switch models with the dropdown or keys `1` / `2` / `3` (= A / B / C), without restarting the server.
+The first run downloads the MediaPipe model file to `~/.cache/tsl/` (shared with extraction).
+
+**Models** are registered in [web/models.json](web/models.json). All three are `mock` until the pipelines have checkpoints.
+- `input`: `keypoints` (A, C) or `rgb` (B, upper-body crop).
+- `config`: the pipeline YAML; `frames`, `joints` (A, C) and `size` (B) are read from it.
+- `backend`: a class from `BACKENDS` in [web/predictor.py](web/predictor.py), `mock` or `torch` (`TorchPredictor` is still a template). Other fields such as `checkpoint` go to its constructor.
+- Class order = `tsl.data.classes()` (sorted by gloss ID), the same as training and logits.
+
+**How a clip is built:** the server keeps the last 2.5 s of webcam frames and runs MediaPipe Holistic on each frame once. Each model then gets `frames` samples spread evenly over that window:
+- keypoints: `(T, J, 4)`: `tsl.keypoints.prepare()` on every frame of the window, then resampled to `T`;
+- rgb: `(T, size, size, 3)` upper-body crops.
+
+**Same extractor as training:** the web demo uses [src/tsl/mediapipe_holistic.py](src/tsl/mediapipe_holistic.py) and `prepare()` from [src/tsl/keypoints.py](src/tsl/keypoints.py). [web/keypoints.py](web/keypoints.py) only wraps them for a live stream and holds the upper-body crop, which `preprocess/crop_upper_body.py` should import.
+
+Frames stay on the machine running the server: the browser sends JPEGs over the WebSocket `/ws/predict` and nothing is saved.
 
 ## Data (never in git)
 

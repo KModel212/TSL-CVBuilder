@@ -1,6 +1,7 @@
 # Starting values from the proposal (Section 4), all [GUESS]
 run_name: a_stgcn_joint
 keypoints: mediapipe
+joints: upper68           # tsl.keypoints.JOINT_SETS: upper68 | mp75
 streams: [joint]          # later: bone, joint_motion, bone_motion
 frames: 32
 channels: [64, 64, 128, 128, 256, 256]
