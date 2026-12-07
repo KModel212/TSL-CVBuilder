@@ -1,0 +1,13 @@
+# Starting values from the proposal (Section 6), all [GUESS]
+run_name: c_light_cnn
+keypoints: mediapipe
+model: cnn1d              # or gru
+embed_dim: 192
+blocks: 3
+kernel: 5
+dropout: 0.3
+frames: 32
+optimizer: {name: adamw, lr: 1.0e-3, weight_decay: 0.05}
+epochs: 80
+batch_size: 64
+seed: 0

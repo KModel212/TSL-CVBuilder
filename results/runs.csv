@@ -1,0 +1,1 @@
+date,who,pipeline,input,what_changed,seeds,val_top1,test_top1,test_top5,ms_per_clip,hardware,params,notes

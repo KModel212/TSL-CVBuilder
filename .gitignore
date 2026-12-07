@@ -1,12 +1,26 @@
+# Raw dataset: never commit (owner's terms, signers' faces)
 TSL-ONE-S.zip
+TSL-ONE-S/
+*.mp4
 
-# Python
-.venv/
-__pycache__/
-*.pyc
-
-# Model checkpoints
+# Data, caches, outputs (live under TSL_DATA_ROOT on the shared drive)
+data/
 checkpoints/
+logits/
+*.npy
+*.npz
 *.pt
 *.pth
 *.onnx
+
+# Env / secrets
+.env
+.venv/
+
+# Python
+__pycache__/
+*.egg-info/
+.ipynb_checkpoints/
+
+# OS
+.DS_Store

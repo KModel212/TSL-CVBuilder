@@ -1,0 +1,26 @@
+[project]
+name = "tsl"
+version = "0.1.0"
+description = "Thai Sign Language recognition from raw video (TSL-ONE-S)"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "pyyaml",
+    "python-dotenv",
+    "tqdm",
+    "torch",
+]
+
+[project.optional-dependencies]
+skeleton = []
+rgb = ["torchvision", "timm", "decord", "opencv-python-headless"]
+demo = ["mediapipe", "opencv-python", "onnxruntime"]
+preprocess = ["mediapipe", "opencv-python-headless"]
+dev = ["pytest", "ruff"]
+
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

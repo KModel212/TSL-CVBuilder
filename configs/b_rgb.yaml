@@ -1,0 +1,17 @@
+# Starting values from the proposal (Section 5), all [GUESS]
+run_name: b_rgb_videomae
+backbone: videomae_base   # or video_swin_t, x3d, mvit_s (choose by GPU memory)
+frames: 16
+size: 224
+optimizer: {name: adamw, lr: 5.0e-5, head_lr_mult: 10, weight_decay: 0.05}
+schedule: cosine
+warmup_epochs: 3
+epochs: 25
+batch_size: 8
+grad_accum: 4
+amp: true
+drop_path: 0.1
+label_smoothing: 0.1
+mixup: 0.8
+cutmix: 1.0
+seed: 0

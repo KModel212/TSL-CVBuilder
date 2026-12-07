@@ -1,51 +1,81 @@
 # TSL-CVBuilder
 
-## Web demo (live webcam)
+Thai isolated sign recognition on TSL-ONE-S raw video. Three pipelines, one shared split and scoring.
+Plan and owners: [docs/proposal.docx](docs/proposal.docx).
 
-A web page that runs a Thai Sign Language (TSL) model live from the webcam. It shows:
+| Pipeline | Folder | Owner |
+|---|---|---|
+| A: multi-stream ST-GCN (skeleton) | `pipelines/a_stgcn/` | NoHaxJustTuL |
+| B: RGB video model | `pipelines/b_rgb/` | Member 2 (TODO) |
+| C: light real-time keypoint model | `pipelines/c_light/` | Member 3 (TODO) |
 
-- The model's prediction (top-1 and top-5).
-- A history of recognised words.
-- Latency for each model.
+## Layout
 
-You can switch between models instantly from the page.
+```
+src/tsl/        shared: config, split (data.py), keypoints, metrics, logits, results, training (resume)
+preprocess/     run once: MediaPipe extraction, upper-body crops, rest-pose trimming
+pipelines/      one folder per owner: model.py, dataset.py, train.py
+fusion/         A+B fusion, teacher probabilities for distillation
+demo/           webcam sliding-window app (runs Pipeline C)
+web/            browser demo: live webcam, switch between models A / B / C
+configs/        one YAML per pipeline (starting values are [GUESS])
+notebooks/      Colab / Kaggle launchers (clone, install, set data root, run train)
+results/        runs.csv: one row per kept run
+docs/           proposal, data check notes
+```
 
-### Install and run
+## Setup
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
+pip install -e ".[skeleton,dev]"   # A / C
+pip install -e ".[rgb]"            # B
+pip install -e ".[demo]"           # live demo
+cp .env.example .env               # set TSL_DATA_ROOT
+```
+
+Python >= 3.10. Train on free Colab or Kaggle with the launchers in `notebooks/`. Pick whichever you like.
+
+## Web demo
+
+A browser page that runs a model live from the webcam. It shows top-1 / top-5, a history of recognised words, and latency per model.
+
+```bash
 pip install -r requirements.txt
-uvicorn web.app:app --reload
+uvicorn web.app:app --reload       # open http://localhost:8000, press Start
 ```
 
-Open http://localhost:8000, then press **Start** and allow camera access.
+Switch models with the dropdown or keys `1` / `2` / `3`, without restarting the server.
 
-- Switch models with the dropdown or keys `1` / `2` / `3`.
-- `Space` starts or stops.
+Models are registered in [web/models.json](web/models.json). The first entry is the default, and each model loads on first use.
+- `backend` picks a class from `BACKENDS` in [web/predictor.py](web/predictor.py): `mock` for now, or `torch`. `TorchPredictor` is still a template.
+- Every other field (`checkpoint`, `clip_len`, ...) goes to that class's constructor.
+- Class order = gloss order in `tsl_one_s_dataset.json`.
 
-### Adding or swapping models
+Frames stay on the machine running the server: the browser sends 224×224 JPEGs over the WebSocket `/ws/predict` and nothing is saved.
 
-Models are registered in [web/models.json](web/models.json). The first entry is the default:
+## Data (never in git)
 
-```json
-[
-  {"id": "model_a", "name": "I3D", "backend": "torch", "checkpoint": "checkpoints/i3d.pt", "clip_len": 32},
-  {"id": "model_b", "name": "SlowFast", "backend": "torch", "checkpoint": "checkpoints/slowfast.pt", "clip_len": 32},
-  {"id": "model_c", "name": "Pose-GCN", "backend": "torch", "checkpoint": "checkpoints/gcn.pt", "clip_len": 16}
-]
+`tsl_one_s_dataset.json` (labels + official split) is in the repo. Everything else lives under `TSL_DATA_ROOT`:
+
+```
+raw/                  original MP4s (private Google Drive only)
+keypoints/mediapipe/  <video_id>.npy with per-point confidence
+crops/                upper-body frames, 256 px short side
+checkpoints/<run>/    last.pt (auto-resume), best.pt (chosen on val)
+logits/               <pipeline>_<owner>_seed<n>_{val,test}_logits.npy
 ```
 
-- `backend` picks the class from `BACKENDS` in [web/predictor.py](web/predictor.py). For now it can be `mock` or `torch`. `TorchPredictor` is a template you still need to fill in: model loading and preprocessing.
-- Every field other than `id`, `name` and `backend` is passed straight to the backend's constructor, for example `checkpoint`, `clip_len` and `input_size`.
-- Each model loads the first time it's chosen and then stays cached.
-- Class order follows the order of glosses in `tsl_one_s_dataset.json` (184 classes). Every model must use the same order.
-- To use a different config file, set `TSL_MODELS=path/to/models.json`.
+- Raw videos: team-only Google Drive. Never public GitHub, public links, or public Kaggle.
+- Kaggle: a **private** dataset with caches only.
+- Signers' faces are visible: no frames in public slides without checking the owner's terms.
 
-To add a new backend type, such as ONNX, write a class that has `clip_len` and `predict(frames, top_k)`, then add it to `BACKENDS`.
+## Rules
 
-### How it works
+- Official signer-independent split: 3,327 train / 468 val / 357 test.
+- Tune on validation only. Run test once per final model.
+- Report top-1, top-5, ms/clip (batch 1, after warm-up, hardware noted), params.
 
-- The browser captures frames from the webcam at about 15 fps. Each frame is centre-cropped to 224×224 and sent as JPEG over the WebSocket `/ws/predict`.
-- The server keeps the last `clip_len` frames and calls `predict` every 4 new frames, then sends the top-5 results back.
-- Switching models sends `{"type": "set_model", "id": "..."}` over the same WebSocket, without reconnecting.
+## Workflow
+
+Short branches, PR to `main`. Changes to `src/tsl/` need one review from someone else (see `CODEOWNERS`).
+You can merge changes to your own pipeline folder yourself.
