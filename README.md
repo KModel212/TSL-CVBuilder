@@ -77,7 +77,7 @@ uvicorn web.app:app --reload       # open http://localhost:8000, press Start
 ```
 
 Switch models with the dropdown or keys `1` / `2` / `3` (= A / B / C), without restarting the server.
-The first run downloads the MediaPipe model file to `~/.cache/tsl/` (shared with extraction).
+The first run downloads the MediaPipe model file to `TSL_MODEL_CACHE` (default `~/.cache/tsl/`, set in `.env`; shared with extraction).
 
 **Models** are registered in [web/models.json](web/models.json). All three are `mock` until the pipelines have checkpoints.
 - `input`: `keypoints` (A, C) or `rgb` (B, upper-body crop).
