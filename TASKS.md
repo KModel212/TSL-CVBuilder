@@ -1,0 +1,99 @@
+# Team tasks
+
+**Live checklist (easier to use): [TSL-CVBuilder Team Task Checklist](https://claude.ai/artifact/FLbrWFbph8xKcNnnzoHSCh)**
+
+Use the live checklist or this file, whichever you like. Both are kept in sync.
+The live checklist also shows the file and notes for each task.
+
+✅ Done · 🔄 In progress · ⛔ Blocked · ⬜ To do
+
+## Setup
+
+| | Task | Owner | Day |
+|---|---|---|---|
+| ✅ | Team proposal and repo structure | Everyone | 1 |
+| ✅ | Fill in Member 2's name | Everyone | 1 |
+| ⬜ | Record the data terms we agreed to | Everyone | 1 |
+| ⬜ | Set up the shared private Drive | Unassigned | 1 |
+| ⬜ | Decide GPU for B (or switch B to light D) | KModel212 | 2 |
+| ⬜ | Pick the demo laptop | Denchanon | 1 |
+
+## Shared preprocessing and scoring
+
+| | Task | Owner | Day |
+|---|---|---|---|
+| ✅ | Data check | KModel212 | 1 |
+| ✅ | List the 4 + 4 mismatched clip IDs | KModel212 | 1 |
+| ⬜ | Resolve the mismatched clips with the data owner | KModel212 | 2 |
+| ✅ | Official split loader | KModel212 | 1 |
+| ⬜ | Create and share the evaluation manifest | Unassigned | 1 |
+| ✅ | MediaPipe extraction code | NoHaxJustTuL | 1 |
+| ✅ | Shared keypoint preparation | NoHaxJustTuL | 1 |
+| ✅ | Run MediaPipe on the 4,148 labelled clips | NoHaxJustTuL | 2 |
+| ⬜ | Upper-body crops | KModel212 | 2 |
+| ⬜ | Rest-pose trimming (optional) | Unassigned | 2 |
+| ⬜ | Private Kaggle dataset (caches only) | Unassigned | 2 |
+| ✅ | Scoring: top-1 / top-5 | KModel212 | 1 |
+| ✅ | Scoring: ms per clip | KModel212 | 1 |
+| ✅ | Save val/test logits | KModel212 | 1 |
+| ✅ | Log runs to results/runs.csv | KModel212 | 1 |
+| ⬜ | Shared training loop with resume | Unassigned | 1 |
+| ⬜ | Shared config (YAML, crops/checkpoints/logits paths) | Unassigned | 1 |
+| ⬜ | Whole-body keypoints (optional) | Unassigned | 3 |
+
+## Pipeline A: ST-GCN (NoHaxJustTuL)
+
+| | Task | Day |
+|---|---|---|
+| ⬜ | Keypoint dataset | 1 |
+| ⬜ | ST-GCN model | 1 |
+| ⬜ | First joint-stream run | 2 |
+| ⬜ | Bone and motion streams | 3 |
+| ⬜ | Hand-only stream (optional) | 3 |
+| ⬜ | Rerun on whole-body keypoints (optional) | 4 |
+| ⬜ | Stream weights on validation | 5 |
+| ⬜ | Freeze, test once, save logits (3 seeds) | 5 |
+| ⬜ | Write findings | 6 |
+
+## Pipeline B: RGB video (KModel212)
+
+| | Task | Day |
+|---|---|---|
+| ⬜ | Backbone and data loader | 1 |
+| ⬜ | First fine-tuning run | 2 |
+| ⬜ | Augmentation, MixUp / CutMix | 3 |
+| ⬜ | Sign-pretrained weights, e.g. WLASL (optional) | 3 |
+| ⬜ | Multi-view test averaging | 5 |
+| ⬜ | Freeze, test once, save logits (3 seeds) | 5 |
+| ⬜ | Write findings | 6 |
+
+## Pipeline C: real-time keypoints (Denchanon)
+
+| | Task | Day |
+|---|---|---|
+| ⬜ | Dataset with normalization and motion | 1 |
+| ⬜ | First 1D-CNN / GRU run | 2 |
+| ⬜ | Tune speed vs accuracy on CPU | 3 |
+| ⬜ | Export to ONNX and re-measure | 4 |
+| ⬜ | Freeze, test once, save logits (3 seeds) | 5 |
+| ⬜ | Write findings | 6 |
+
+## Demo
+
+| | Task | Owner | Day |
+|---|---|---|---|
+| ✅ | Browser demo (mock models) | Denchanon | 1 |
+| ⬜ | Load real checkpoints in web demo | Unassigned | 6 |
+| ⬜ | Measure real rest-pose positions (optional) | Denchanon | 3 |
+| ⬜ | Rest-pose segmenter | Denchanon | 4 |
+| ⬜ | Webcam demo app | Denchanon | 4 |
+| ⬜ | Measure delay, test with new people | Denchanon | 6 |
+
+## Final stage
+
+| | Task | Owner | Day |
+|---|---|---|---|
+| ⬜ | Fuse A + B | NoHaxJustTuL | 6 |
+| ⬜ | Teacher probabilities | KModel212 | 6 |
+| ⬜ | Distilled student (C) | Denchanon | 6 |
+| ⬜ | Results table and findings | Everyone | 6 |

@@ -4,7 +4,8 @@ TSL-ONE-S/
 *.mp4
 
 # Data, caches, outputs (live under TSL_DATA_ROOT on the shared drive)
-data/
+/data/*
+!/data/tsl_one_s_dataset.json
 checkpoints/
 logits/
 *.npy
@@ -24,3 +25,18 @@ __pycache__/
 
 # OS
 .DS_Store
+
+# Word temporary lock files
+~$*.docx
+
+# Local evaluation and validation artifacts
+artifacts/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Transient files used while updating the shared results log
+/results/*.csv.lock
+/results/*.csv.*.tmp

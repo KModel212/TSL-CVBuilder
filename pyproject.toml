@@ -4,19 +4,22 @@ version = "0.1.0"
 description = "Thai Sign Language recognition from raw video (TSL-ONE-S)"
 requires-python = ">=3.10"
 dependencies = [
-    "numpy",
+    "numpy>=1.24",
     "pyyaml",
     "python-dotenv",
     "tqdm",
     "torch",
 ]
 
+[project.scripts]
+tsl-evaluate = "tsl.metrics:main"
+
 [project.optional-dependencies]
 skeleton = []
 rgb = ["torchvision", "timm", "decord", "opencv-python-headless"]
-demo = ["mediapipe", "opencv-python", "onnxruntime"]
-web = ["fastapi", "uvicorn[standard]", "pillow", "mediapipe>=0.10.30"]
-preprocess = ["mediapipe", "opencv-python-headless"]
+demo = ["mediapipe==1.3.0", "opencv-python", "onnxruntime"]
+web = ["fastapi", "uvicorn[standard]", "pillow", "mediapipe==1.3.0"]
+preprocess = ["mediapipe==1.3.0", "opencv-python-headless"]
 light = ["onnx", "onnxscript", "onnxruntime"]  # Pipeline C ONNX export and CPU timing
 dev = ["pytest", "ruff"]
 
@@ -26,3 +29,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

@@ -1,4 +1,4 @@
-"""Shared training loop helpers.
+"""Planned shared training loop helpers (not implemented).
 
 TODO:
 - Save TSL_DATA_ROOT/checkpoints/<run>/last.pt every epoch (model, optimizer, scheduler, epoch, RNG).
