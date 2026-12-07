@@ -1,6 +1,7 @@
 # Starting values from the proposal (Section 6), all [GUESS]
 run_name: c_light_cnn
 keypoints: mediapipe
+joints: upper68           # tsl.keypoints.JOINT_SETS: upper68 | mp75
 model: cnn1d              # or gru
 embed_dim: 192
 blocks: 3

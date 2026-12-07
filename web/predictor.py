@@ -6,10 +6,10 @@ name. The registry passes ``labels``, ``frames`` and ``size`` (from the pipeline
 YAML), plus every extra field of the entry, as keyword arguments.
 
 What ``predict`` receives (built by web/app.py from the rolling webcam buffer,
-``frames`` samples taken evenly across the window, like training samples a clip):
-    input "keypoints": float32 (T, 75, 4)  x, y, z, confidence; layout in web/keypoints.py.
-                       Raw MediaPipe coordinates: normalise (e.g. centre on shoulders) the
-                       same way as training does.
+``frames`` steps across the window):
+    input "keypoints": float32 (T, J, 4)  x, y, z, confidence for the joint set `joints`,
+                       already through tsl.keypoints.prepare() and resample(). Build any
+                       further features (motion, flatten) with the pipeline's own dataset code.
     input "rgb":       uint8 (T, size, size, 3) upper-body crops, RGB order, not normalised.
 """
 
@@ -98,7 +98,7 @@ class TorchPredictor:
         )
 
     def predict(self, clip: np.ndarray, top_k: int = 5) -> list[tuple[str, float]]:
-        # TODO: apply the SAME preprocessing as training (keypoint normalisation / RGB mean-std),
+        # TODO: apply the SAME preprocessing as training (keypoint features / RGB mean-std),
         #   build a batch of 1, run under torch.no_grad(), softmax, then top_k_from_probs(...)
         raise NotImplementedError
 

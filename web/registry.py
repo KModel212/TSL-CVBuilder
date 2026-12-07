@@ -2,8 +2,9 @@
 
 Each models.json entry:
     id, name      shown in the UI (keys 1/2/3 follow the order in the file)
-    input         "keypoints" (MediaPipe, 75 points) or "rgb" (upper-body crop)
-    config        pipeline YAML in configs/; `frames` (and `size` for rgb) are read from it
+    input         "keypoints" (MediaPipe) or "rgb" (upper-body crop)
+    config        pipeline YAML in configs/; `frames`, `joints` (keypoints) and `size` (rgb)
+                  are read from it
     backend       key in predictor.BACKENDS
     default       optional, true for the model selected on first visit
     anything else is passed to the backend constructor (checkpoint, seed, ...)
@@ -19,12 +20,14 @@ from pathlib import Path
 
 import yaml
 
+from tsl.keypoints import JOINT_SETS
+
 from .predictor import BACKENDS, Predictor
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_MODELS_PATH = Path(__file__).resolve().parent / "models.json"
 INPUT_TYPES = ("keypoints", "rgb")
-_META_KEYS = {"id", "name", "input", "config", "backend", "default", "frames", "size"}
+_META_KEYS = {"id", "name", "input", "config", "backend", "default", "frames", "size", "joints"}
 
 
 class ModelLoadError(Exception):
@@ -40,6 +43,7 @@ class ModelSpec:
     frames: int
     size: int | None
     config_path: str | None
+    joints: str = "upper68"  # tsl.keypoints.JOINT_SETS, for keypoint input
     kwargs: dict = field(default_factory=dict)
 
     def public(self, loaded: bool) -> dict:
@@ -50,6 +54,7 @@ class ModelSpec:
             "backend": self.backend,
             "frames": self.frames,
             "size": self.size,
+            "joints": self.joints if self.input == "keypoints" else None,
             "config": self.config_path,
             "loaded": loaded,
         }
@@ -72,6 +77,9 @@ def _build_spec(entry: dict) -> ModelSpec:
     # values in models.json win over the pipeline YAML
     frames = int(entry.get("frames", cfg.get("frames", 16)))
     size = entry.get("size", cfg.get("size", 224 if input_type == "rgb" else None))
+    joints = entry.get("joints", cfg.get("joints", "upper68"))
+    if input_type == "keypoints" and joints not in JOINT_SETS:
+        raise ValueError(f"Model '{model_id}': joints must be one of {tuple(JOINT_SETS)}")
     return ModelSpec(
         id=model_id,
         name=entry.get("name", model_id),
@@ -80,6 +88,7 @@ def _build_spec(entry: dict) -> ModelSpec:
         frames=frames,
         size=int(size) if size is not None else None,
         config_path=entry.get("config"),
+        joints=joints,
         kwargs={k: v for k, v in entry.items() if k not in _META_KEYS},
     )
 

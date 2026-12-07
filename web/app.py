@@ -19,6 +19,9 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 
+from tsl import keypoints as tsl_kp
+from tsl import mediapipe_holistic as mph
+
 from . import keypoints as kp
 from .labels import load_labels
 from .registry import ModelLoadError, ModelRegistry, ModelSpec
@@ -61,7 +64,7 @@ def get_models() -> dict:
 class FrameRecord:
     t: float  # seconds, server clock
     rgb: np.ndarray  # (H, W, 3) uint8, not mirrored
-    keypoints: np.ndarray  # (75, 4) float32, zeros if MediaPipe is unavailable
+    keypoints: np.ndarray  # (553, 4) float32, zeros if MediaPipe is unavailable
 
 
 def sample_indices(n: int, k: int) -> np.ndarray:
@@ -70,11 +73,13 @@ def sample_indices(n: int, k: int) -> np.ndarray:
 
 
 def build_clip(records: list[FrameRecord], spec: ModelSpec) -> np.ndarray:
-    picked = [records[i] for i in sample_indices(len(records), spec.frames)]
-    if spec.input == "keypoints":
-        return np.stack([r.keypoints for r in picked])  # (T, 75, 4)
-    # rgb: one steady upper-body box for the whole window, from all buffered keypoints
     h, w = records[-1].rgb.shape[:2]
+    if spec.input == "keypoints":
+        # as in training: prepare every frame first, then resample to the model's length
+        window = np.stack([r.keypoints for r in records])
+        return tsl_kp.resample(tsl_kp.prepare(window, w, h, spec.joints), spec.frames)
+    picked = [records[i] for i in sample_indices(len(records), spec.frames)]
+    # rgb: one steady upper-body box for the whole window, from all buffered keypoints
     box = kp.upper_body_box(np.stack([r.keypoints for r in records]), w, h)
     return np.stack([kp.crop_resize(r.rgb, box, spec.size or 224) for r in picked])  # (T, S, S, 3)
 
@@ -96,7 +101,7 @@ async def ws_predict(ws: WebSocket) -> None:
         nonlocal extractor, extractor_error
         rgb = np.asarray(Image.open(io.BytesIO(data)).convert("RGB"))
         now = time.monotonic()
-        keypoints = np.zeros((kp.NUM_POINTS, 4), np.float32)
+        keypoints = np.zeros((mph.N_POINTS, 4), np.float32)
         mp_ms = 0.0
         if MEDIAPIPE and extractor_error is None:
             try:
