@@ -5,7 +5,12 @@ Output, under --out (default TSL_DATA_ROOT/keypoints/mediapipe/):
 - manifest.json: versions, model hash, options, per-clip T / fps / size / detection
   rates, and the clips that failed. Rebuilt from the .npy files on disk every run.
 
-Every frame of every MP4 in --src is processed at full size: no resizing, cropping,
+Only videos whose id is in the metadata (--metadata, default
+data/tsl_one_s_dataset.json) are extracted. Videos without a metadata entry have no
+label; they are listed under "excluded", and metadata entries without a video under
+"no_video" (see docs/data_check.md). Neither counts as "missing".
+
+Every frame of every labelled MP4 in --src is processed at full size: no resizing, cropping,
 resampling or trimming (trim_rest.py does trimming later). Clips that already have an
 .npy are skipped, so an interrupted run can be restarted.
 
@@ -32,6 +37,7 @@ import numpy as np
 from tqdm import tqdm
 
 from tsl import config
+from tsl.data import DATASET_JSON, read_json
 from tsl import mediapipe_holistic as mph
 
 DEFAULT_FPS = 30.0  # only if the container reports none
@@ -99,12 +105,20 @@ def clip_stats(clip: np.ndarray) -> dict:
     return {"frames": int(clip.shape[0]), "detection_rate": rates}
 
 
-def build_manifest(src: Path, out_dir: Path, errors: dict[str, str]) -> dict:
+def metadata_ids(path: Path) -> set[str]:
+    """Every video_id in the dataset metadata (a list of {gloss, instances})."""
+    return {inst["video_id"] for entry in read_json(path) for inst in entry["instances"]}
+
+
+def build_manifest(src: Path, out_dir: Path, errors: dict[str, str],
+                   labelled: set[str]) -> dict:
     """Scan every .npy in out_dir. failed: clips that raised this run (with the error);
-    missing: clips in src that have no .npy (not attempted yet, or failed)."""
+    missing: labelled clips in src that have no .npy (not attempted yet, or failed);
+    excluded: videos in src with no metadata entry; no_video: the reverse."""
     import mediapipe as mp
 
-    videos = {p.stem: p for p in sorted(src.glob("*.mp4"))}
+    all_videos = {p.stem: p for p in sorted(src.glob("*.mp4"))}
+    videos = {k: v for k, v in all_videos.items() if k in labelled}
     clips = {}
     for npy in tqdm(sorted(out_dir.glob("*.npy")), desc="manifest", leave=False):
         entry = clip_stats(np.load(npy, mmap_mode="r"))
@@ -131,6 +145,8 @@ def build_manifest(src: Path, out_dir: Path, errors: dict[str, str]) -> dict:
         "clips": clips,
         "failed": {vid: err for vid, err in errors.items() if vid not in clips},
         "missing": [vid for vid in videos if vid not in clips],
+        "excluded": sorted(set(all_videos) - labelled),
+        "no_video": sorted(labelled - set(all_videos)),
     }
 
 
@@ -141,6 +157,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     ap.add_argument("--limit", type=int, help="only the first N clips (sorted by id)")
     ap.add_argument("--ids", nargs="+", help="only these video ids")
+    ap.add_argument("--metadata", type=Path, default=DATASET_JSON,
+                    help="dataset JSON; videos not listed in it are skipped")
     args = ap.parse_args(argv)
 
     src = args.src or config.raw_dir()
@@ -148,10 +166,14 @@ def main(argv: list[str] | None = None) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     model = mph.model_path()  # download + verify once, before the workers start
 
-    videos = sorted(src.glob("*.mp4"))
-    if not videos:
+    labelled = metadata_ids(args.metadata)
+    all_videos = sorted(src.glob("*.mp4"))
+    if not all_videos:
         print(f"no .mp4 files in {src}", file=sys.stderr)
         return 1
+    videos = [p for p in all_videos if p.stem in labelled]
+    if len(videos) < len(all_videos):
+        print(f"excluding {len(all_videos) - len(videos)} videos with no metadata entry")
     if args.ids:
         wanted = set(args.ids)
         videos = [p for p in videos if p.stem in wanted]
@@ -177,12 +199,13 @@ def main(argv: list[str] | None = None) -> int:
     for vid, err in errors.items():
         print(f"FAILED {vid}: {err.strip().splitlines()[-1]}", file=sys.stderr)
 
-    manifest = build_manifest(src, out_dir, errors)
+    manifest = build_manifest(src, out_dir, errors, labelled)
     tmp = out_dir / "manifest.json.tmp"
     tmp.write_text(json.dumps(manifest, indent=1))
     os.replace(tmp, out_dir / "manifest.json")
     print(f"manifest: {manifest['n_clips']} clips, {len(manifest['failed'])} failed, "
-          f"{len(manifest['missing'])} in --src without .npy "
+          f"{len(manifest['missing'])} labelled in --src without .npy, "
+          f"{len(manifest['excluded'])} excluded "
           f"-> {out_dir / 'manifest.json'}")
     return 0
 
