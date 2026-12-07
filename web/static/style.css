@@ -83,5 +83,9 @@ video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); dis
 .statusbar .msg { margin-left: auto; }
 .statusbar .msg.err { color: var(--err); }
 .statusbar .msg.warn { color: var(--warn); }
+.det { display: inline-flex; gap: 4px; align-items: center; }
+.det-chip { padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); font-weight: 500 !important; color: var(--muted) !important; }
+.det-chip.on { border-color: var(--ok); color: var(--ok) !important; }
+.det-chip.off { border-color: var(--err); color: var(--err) !important; }
 .conn-ok { color: var(--ok) !important; }
 .conn-bad { color: var(--err) !important; }

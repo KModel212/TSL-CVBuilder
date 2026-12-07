@@ -1,5 +1,30 @@
 [
-  {"id": "model_a", "name": "Model A (mock)", "backend": "mock", "clip_len": 16, "seed": 1},
-  {"id": "model_b", "name": "Model B (mock)", "backend": "mock", "clip_len": 32, "seed": 2, "delay_ms": [80, 150]},
-  {"id": "model_c", "name": "Model C (mock)", "backend": "mock", "clip_len": 16, "seed": 3, "delay_ms": [15, 40]}
+  {
+    "id": "a_stgcn",
+    "name": "A: ST-GCN (skeleton)",
+    "input": "keypoints",
+    "config": "configs/a_stgcn.yaml",
+    "backend": "mock",
+    "seed": 1,
+    "delay_ms": [40, 90]
+  },
+  {
+    "id": "b_rgb",
+    "name": "B: RGB video",
+    "input": "rgb",
+    "config": "configs/b_rgb.yaml",
+    "backend": "mock",
+    "seed": 2,
+    "delay_ms": [80, 150]
+  },
+  {
+    "id": "c_light",
+    "name": "C: light real-time",
+    "input": "keypoints",
+    "config": "configs/c_light.yaml",
+    "backend": "mock",
+    "seed": 3,
+    "delay_ms": [2, 8],
+    "default": true
+  }
 ]

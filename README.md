@@ -30,6 +30,7 @@ docs/           proposal, data check notes
 pip install -e ".[skeleton,dev]"   # A / C
 pip install -e ".[rgb]"            # B
 pip install -e ".[demo]"           # live demo
+pip install -e ".[web]"            # browser demo (web/)
 cp .env.example .env               # set TSL_DATA_ROOT
 ```
 
@@ -37,21 +38,29 @@ Python >= 3.10. Train on free Colab or Kaggle with the launchers in `notebooks/`
 
 ## Web demo
 
-A browser page that runs a model live from the webcam. It shows top-1 / top-5, a history of recognised words, and latency per model.
+A browser page that runs pipelines A / B / C live from the webcam. It shows top-1 / top-5, a history of recognised words, and MediaPipe time and model time per model, separately.
 
 ```bash
-pip install -r requirements.txt
+pip install -e ".[web]"
 uvicorn web.app:app --reload       # open http://localhost:8000, press Start
 ```
 
-Switch models with the dropdown or keys `1` / `2` / `3`, without restarting the server.
+Switch models with the dropdown or keys `1` / `2` / `3` (= A / B / C), without restarting the server.
+The first run downloads the MediaPipe model file to `checkpoints/mediapipe/holistic_landmarker.task` (git-ignored).
 
-Models are registered in [web/models.json](web/models.json). The first entry is the default, and each model loads on first use.
-- `backend` picks a class from `BACKENDS` in [web/predictor.py](web/predictor.py): `mock` for now, or `torch`. `TorchPredictor` is still a template.
-- Every other field (`checkpoint`, `clip_len`, ...) goes to that class's constructor.
+**Models** are registered in [web/models.json](web/models.json). All three are `mock` until the pipelines have checkpoints.
+- `input`: `keypoints` (A, C) or `rgb` (B, upper-body crop).
+- `config`: the pipeline YAML; `frames` (and `size` for B) are read from it.
+- `backend`: a class from `BACKENDS` in [web/predictor.py](web/predictor.py), `mock` or `torch` (`TorchPredictor` is still a template). Other fields such as `checkpoint` go to its constructor.
 - Class order = gloss order in `tsl_one_s_dataset.json`.
 
-Frames stay on the machine running the server: the browser sends 224×224 JPEGs over the WebSocket `/ws/predict` and nothing is saved.
+**How a clip is built:** the server keeps the last 2.5 s of webcam frames and runs MediaPipe Holistic on each frame once. Each model then gets `frames` samples spread evenly over that window:
+- keypoints: `(T, 75, 4)`, raw x, y, z, confidence;
+- rgb: `(T, size, size, 3)` upper-body crops.
+
+**Same extractor as training:** [web/keypoints.py](web/keypoints.py) holds the MediaPipe settings, the 75-point layout and the upper-body crop. `preprocess/extract_mediapipe.py` and `preprocess/crop_upper_body.py` should import from it. MediaPipe ≥ 0.10.30 has no `model_complexity` anymore: the model file and the thresholds in `SETTINGS` are what must match.
+
+Frames stay on the machine running the server: the browser sends JPEGs over the WebSocket `/ws/predict` and nothing is saved.
 
 ## Data (never in git)
 

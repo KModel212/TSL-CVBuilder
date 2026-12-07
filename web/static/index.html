@@ -59,7 +59,7 @@
       <div class="card">
         <div class="label">Average latency per model</div>
         <table class="latency-table">
-          <thead><tr><th>Model</th><th>avg (ms)</th><th>count</th></tr></thead>
+          <thead><tr><th>Model</th><th>Input</th><th>model (ms/clip)</th><th>MediaPipe (ms/frame)</th><th>count</th></tr></thead>
           <tbody id="latency-body"></tbody>
         </table>
       </div>
@@ -70,8 +70,14 @@
     <span>Connection: <b id="st-conn">—</b></span>
     <span>Model: <b id="st-model">—</b></span>
     <span>FPS sent: <b id="st-fps">0</b></span>
-    <span>Latency: <b id="st-lat">—</b></span>
+    <span>MediaPipe: <b id="st-mp">—</b></span>
+    <span>Model time: <b id="st-lat">—</b></span>
     <span>Buffer: <b id="st-buf">—</b></span>
+    <span class="det">Detected:
+      <b id="det-pose" class="det-chip">body</b>
+      <b id="det-left" class="det-chip">left hand</b>
+      <b id="det-right" class="det-chip">right hand</b>
+    </span>
     <span id="st-msg" class="msg"></span>
   </footer>
 

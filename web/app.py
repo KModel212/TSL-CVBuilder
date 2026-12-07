@@ -9,6 +9,7 @@ import io
 import json
 import time
 from collections import deque
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -18,15 +19,19 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 
+from . import keypoints as kp
 from .labels import load_labels
-from .registry import ModelLoadError, ModelRegistry
+from .registry import ModelLoadError, ModelRegistry, ModelSpec
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+WINDOW_SECONDS = 2.5  # rolling buffer length (proposal 7b: last 2-3 s)
+MIN_SECONDS = 1.0  # don't predict before this much is buffered
 PREDICT_STRIDE = 4  # predict once every N new frames
 TOP_K = 5
 
 labels = load_labels()
 registry = ModelRegistry(labels)
+MEDIAPIPE = kp.mediapipe_available()
 
 app = FastAPI(title="TSL Live Demo")
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
@@ -44,38 +49,82 @@ def get_labels() -> list[str]:
 
 @app.get("/api/models")
 def get_models() -> dict:
-    return {"default": registry.default_id, "models": registry.list()}
+    return {
+        "default": registry.default_id,
+        "models": registry.list(),
+        "mediapipe": MEDIAPIPE,
+        "window_s": WINDOW_SECONDS,
+    }
 
 
-def _decode_jpeg(data: bytes) -> np.ndarray:
-    return np.asarray(Image.open(io.BytesIO(data)).convert("RGB"))
+@dataclass
+class FrameRecord:
+    t: float  # seconds, server clock
+    rgb: np.ndarray  # (H, W, 3) uint8, not mirrored
+    keypoints: np.ndarray  # (75, 4) float32, zeros if MediaPipe is unavailable
+
+
+def sample_indices(n: int, k: int) -> np.ndarray:
+    """k indices spread evenly over n frames (repeats when n < k), like training sampling."""
+    return np.linspace(0, n - 1, k).round().astype(int)
+
+
+def build_clip(records: list[FrameRecord], spec: ModelSpec) -> np.ndarray:
+    picked = [records[i] for i in sample_indices(len(records), spec.frames)]
+    if spec.input == "keypoints":
+        return np.stack([r.keypoints for r in picked])  # (T, 75, 4)
+    # rgb: one steady upper-body box for the whole window, from all buffered keypoints
+    h, w = records[-1].rgb.shape[:2]
+    box = kp.upper_body_box(np.stack([r.keypoints for r in records]), w, h)
+    return np.stack([kp.crop_resize(r.rgb, box, spec.size or 224) for r in picked])  # (T, S, S, 3)
 
 
 @app.websocket("/ws/predict")
 async def ws_predict(ws: WebSocket) -> None:
     await ws.accept()
 
-    model_id = ws.query_params.get("model") or registry.default_id
-    model = None
-    buffer: deque[np.ndarray] = deque(maxlen=1)
+    t_start = time.monotonic()
+    extractor: kp.HolisticExtractor | None = None
+    extractor_error: str | None = None
+    buffer: deque[FrameRecord] = deque()
+    mp_times: deque[float] = deque(maxlen=30)
     since_last = 0
+    model = None
+    spec: ModelSpec | None = None
+
+    def process_frame(data: bytes) -> tuple[FrameRecord, float]:
+        nonlocal extractor, extractor_error
+        rgb = np.asarray(Image.open(io.BytesIO(data)).convert("RGB"))
+        now = time.monotonic()
+        keypoints = np.zeros((kp.NUM_POINTS, 4), np.float32)
+        mp_ms = 0.0
+        if MEDIAPIPE and extractor_error is None:
+            try:
+                if extractor is None:
+                    extractor = kp.HolisticExtractor()
+                t0 = time.perf_counter()
+                keypoints = extractor(rgb, int((now - t_start) * 1000))
+                mp_ms = (time.perf_counter() - t0) * 1000
+            except Exception as e:  # e.g. model file download failed
+                extractor_error = f"MediaPipe failed: {e}"
+        return FrameRecord(now, rgb, keypoints), mp_ms
 
     async def switch_model(new_id: str) -> None:
-        nonlocal model, model_id, buffer, since_last
+        nonlocal model, spec, since_last
         await ws.send_json({"type": "loading", "model_id": new_id})
         try:
+            new_spec = registry.spec(new_id)
             new_model = await run_in_threadpool(registry.get, new_id)
         except ModelLoadError as e:
-            await ws.send_json({"type": "error", "message": str(e), "model_id": model_id})
+            await ws.send_json(
+                {"type": "error", "message": str(e), "model_id": spec.id if spec else None}
+            )
             return
-        model, model_id = new_model, new_id
-        buffer = deque(maxlen=model.clip_len)
-        since_last = 0
-        await ws.send_json(
-            {"type": "model_changed", "model_id": model_id, "clip_len": model.clip_len}
-        )
+        model, spec = new_model, new_spec
+        since_last = 0  # the frame buffer is kept: it is model-independent
+        await ws.send_json({"type": "model_changed", "model": new_spec.public(loaded=True)})
 
-    await switch_model(model_id)
+    await switch_model(ws.query_params.get("model") or registry.default_id)
 
     try:
         while True:
@@ -97,31 +146,50 @@ async def ws_predict(ws: WebSocket) -> None:
                 continue
 
             frame_bytes = msg.get("bytes")
-            if not frame_bytes or model is None:
+            if not frame_bytes or model is None or spec is None:
                 continue
             try:
-                frame = await run_in_threadpool(_decode_jpeg, frame_bytes)
+                record, mp_ms = await run_in_threadpool(process_frame, frame_bytes)
             except Exception:
-                continue
-            buffer.append(frame)
+                continue  # undecodable frame
+            if mp_ms:
+                mp_times.append(mp_ms)
+            buffer.append(record)
+            while buffer and record.t - buffer[0].t > WINDOW_SECONDS:
+                buffer.popleft()
             since_last += 1
 
-            if len(buffer) < model.clip_len or since_last < PREDICT_STRIDE:
+            span = record.t - buffer[0].t
+            if span < MIN_SECONDS or since_last < PREDICT_STRIDE:
                 continue
             since_last = 0
 
-            current_model, current_id = model, model_id
+            cur_model, cur_spec = model, spec
+            records = list(buffer)
             t0 = time.perf_counter()
-            top = await run_in_threadpool(current_model.predict, list(buffer), TOP_K)
-            latency_ms = (time.perf_counter() - t0) * 1000
+            clip = await run_in_threadpool(build_clip, records, cur_spec)
+            prep_ms = (time.perf_counter() - t0) * 1000
+            t0 = time.perf_counter()
+            top = await run_in_threadpool(cur_model.predict, clip, TOP_K)
+            model_ms = (time.perf_counter() - t0) * 1000
             await ws.send_json(
                 {
                     "type": "prediction",
-                    "model_id": current_id,
+                    "model_id": cur_spec.id,
                     "top": [{"gloss": g, "prob": p} for g, p in top],
-                    "latency_ms": round(latency_ms, 1),
-                    "frames_buffered": len(buffer),
+                    "model_ms": round(model_ms, 1),
+                    "prep_ms": round(prep_ms, 1),
+                    "mediapipe_ms": round(float(np.mean(mp_times)), 1) if mp_times else None,
+                    "mediapipe": MEDIAPIPE and extractor_error is None,
+                    "mediapipe_error": extractor_error,
+                    "detected": kp.detected(record.keypoints),
+                    "frames_buffered": len(records),
+                    "window_s": round(span, 2),
+                    "clip_shape": list(clip.shape),
                 }
             )
     except WebSocketDisconnect:
         pass
+    finally:
+        if extractor is not None:
+            extractor.close()

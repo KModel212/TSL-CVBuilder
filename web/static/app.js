@@ -2,8 +2,8 @@
   "use strict";
 
   const CAPTURE_FPS = 15;
-  const CAPTURE_SIZE = 224;
-  const JPEG_QUALITY = 0.7;
+  const CAPTURE_MAX_WIDTH = 480; // whole frame, aspect kept: MediaPipe needs the full upper body
+  const JPEG_QUALITY = 0.75;
   const HISTORY_MAX = 30;
   const STORAGE_KEY = "tsl-demo:model";
 
@@ -14,7 +14,8 @@
     top1Prob: $("top1-prob"), topk: $("topk"), history: $("history"), clear: $("clear-btn"),
     thr: $("thr"), thrOut: $("thr-out"), stable: $("stable"), stableOut: $("stable-out"),
     latBody: $("latency-body"), conn: $("st-conn"), model: $("st-model"), fps: $("st-fps"),
-    lat: $("st-lat"), buf: $("st-buf"), msg: $("st-msg"),
+    mp: $("st-mp"), lat: $("st-lat"), buf: $("st-buf"), msg: $("st-msg"),
+    detPose: $("det-pose"), detLeft: $("det-left"), detRight: $("det-right"),
   };
   const ctx = el.canvas.getContext("2d");
 
@@ -29,11 +30,14 @@
     inFlight: false,
     sentThisSecond: 0,
     streak: { gloss: null, count: 0, committed: false },
-    latency: {},         // modelId -> { sum, n }
+    latency: {},         // modelId -> { model, mp, n }
+    mediapipe: true,
   };
 
   // ---------- helpers ----------
   const modelName = (id) => state.models.find((m) => m.id === id)?.name ?? id ?? "—";
+  const INPUT_LABEL = { keypoints: "keypoints", rgb: "RGB crop" };
+  const modelInfo = (m) => `${m.name} · ${INPUT_LABEL[m.input] ?? m.input} · ${m.frames} frames`;
 
   function setMsg(text, kind = "") {
     el.msg.textContent = text;
@@ -50,13 +54,18 @@
     const res = await fetch("/api/models");
     const data = await res.json();
     state.models = data.models;
+    state.mediapipe = data.mediapipe;
     el.select.innerHTML = "";
     data.models.forEach((m, i) => {
       const opt = document.createElement("option");
       opt.value = m.id;
       opt.textContent = `${i + 1}. ${m.name}`;
+      opt.title = modelInfo(m);
       el.select.appendChild(opt);
     });
+    if (!data.mediapipe) {
+      setMsg("MediaPipe isn't installed: keypoints will be all zeros (pip install -e \".[web]\")", "warn");
+    }
     const saved = localStorage.getItem(STORAGE_KEY);
     const initial = data.models.some((m) => m.id === saved) ? saved : data.default;
     el.select.value = initial;
@@ -113,10 +122,10 @@
         setMsg(`Loading ${modelName(msg.model_id)}…`);
         break;
       case "model_changed":
-        state.modelId = msg.model_id;
-        el.model.textContent = modelName(msg.model_id);
-        el.select.value = msg.model_id;
-        setMsg(`Using ${modelName(msg.model_id)} (clip ${msg.clip_len} frames)`);
+        state.modelId = msg.model.id;
+        el.model.textContent = msg.model.name;
+        el.select.value = msg.model.id;
+        setMsg(`Using ${modelInfo(msg.model)}`);
         clearPrediction();
         renderLatency();
         break;
@@ -177,13 +186,12 @@
     const v = el.video;
     if (!v.videoWidth) return;
 
-    // centre-crop to a square, then resize to CAPTURE_SIZE
-    const side = Math.min(v.videoWidth, v.videoHeight);
-    const sx = (v.videoWidth - side) / 2;
-    const sy = (v.videoHeight - side) / 2;
-    el.canvas.width = CAPTURE_SIZE;
-    el.canvas.height = CAPTURE_SIZE;
-    ctx.drawImage(v, sx, sy, side, side, 0, 0, CAPTURE_SIZE, CAPTURE_SIZE);
+    // Whole frame, NOT mirrored (the <video> is only mirrored with CSS), so MediaPipe's
+    // left hand stays the signer's left hand, as in the dataset.
+    const scale = Math.min(1, CAPTURE_MAX_WIDTH / v.videoWidth);
+    el.canvas.width = Math.round(v.videoWidth * scale);
+    el.canvas.height = Math.round(v.videoHeight * scale);
+    ctx.drawImage(v, 0, 0, el.canvas.width, el.canvas.height);
 
     state.inFlight = true;
     el.canvas.toBlob((blob) => {
@@ -207,7 +215,13 @@
     el.top1Prob.textContent = "";
     el.topk.innerHTML = "";
     el.buf.textContent = "—";
+    el.lat.textContent = "—";
     resetStreak();
+  }
+
+  function setDet(node, on) {
+    node.classList.toggle("on", on);
+    node.classList.toggle("off", !on);
   }
 
   function renderPrediction(msg) {
@@ -235,12 +249,18 @@
       el.topk.appendChild(li);
     }
 
-    el.lat.textContent = `${msg.latency_ms.toFixed(0)} ms`;
-    el.buf.textContent = msg.frames_buffered;
+    el.lat.textContent = `${msg.model_ms.toFixed(0)} ms`;
+    el.mp.textContent = msg.mediapipe_ms != null ? `${msg.mediapipe_ms.toFixed(0)} ms/frame` : "—";
+    el.buf.textContent = `${msg.frames_buffered} frames / ${msg.window_s.toFixed(1)} s`;
+    setDet(el.detPose, msg.detected.pose);
+    setDet(el.detLeft, msg.detected.left);
+    setDet(el.detRight, msg.detected.right);
+    if (msg.mediapipe_error) setMsg(msg.mediapipe_error, "err");
 
-    const l = (state.latency[msg.model_id] ??= { sum: 0, n: 0 });
-    l.sum += msg.latency_ms;
+    const l = (state.latency[msg.model_id] ??= { model: 0, mp: 0, mpN: 0, n: 0 });
+    l.model += msg.model_ms;
     l.n += 1;
+    if (msg.mediapipe_ms != null) { l.mp += msg.mediapipe_ms; l.mpN += 1; }
     renderLatency();
 
     updateHistory(best, msg.model_id);
@@ -276,7 +296,13 @@
       const l = state.latency[m.id];
       const tr = document.createElement("tr");
       if (m.id === state.modelId) tr.className = "active";
-      const cells = [m.name, l ? (l.sum / l.n).toFixed(1) : "—", l ? l.n : 0];
+      const cells = [
+        m.name,
+        INPUT_LABEL[m.input] ?? m.input,
+        l ? (l.model / l.n).toFixed(1) : "—",
+        l && l.mpN ? (l.mp / l.mpN).toFixed(1) : "—",
+        l ? l.n : 0,
+      ];
       for (const c of cells) {
         const td = document.createElement("td");
         td.textContent = c;

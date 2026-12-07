@@ -1,9 +1,16 @@
 """Predictor interface and backend implementations.
 
-To plug in a real model, implement a class with the same shape as
-``Predictor`` and register it in ``BACKENDS``. Each entry in ``models.json``
-picks a backend by name; every other field in that entry is passed to the
-backend's constructor as keyword arguments.
+To plug in a real model, write a class with the same shape as ``Predictor`` and
+register it in ``BACKENDS``. Each entry in ``models.json`` picks a backend by
+name. The registry passes ``labels``, ``frames`` and ``size`` (from the pipeline
+YAML), plus every extra field of the entry, as keyword arguments.
+
+What ``predict`` receives (built by web/app.py from the rolling webcam buffer,
+``frames`` samples taken evenly across the window, like training samples a clip):
+    input "keypoints": float32 (T, 75, 4)  x, y, z, confidence; layout in web/keypoints.py.
+                       Raw MediaPipe coordinates: normalise (e.g. centre on shoulders) the
+                       same way as training does.
+    input "rgb":       uint8 (T, size, size, 3) upper-body crops, RGB order, not normalised.
 """
 
 from __future__ import annotations
@@ -16,14 +23,14 @@ import numpy as np
 
 
 class Predictor(Protocol):
-    clip_len: int
+    frames: int
 
-    def predict(self, frames: list[np.ndarray], top_k: int = 5) -> list[tuple[str, float]]:
-        """Take a clip of RGB frames (H, W, 3, uint8) and return the top-k (gloss, prob) pairs, highest first."""
+    def predict(self, clip: np.ndarray, top_k: int = 5) -> list[tuple[str, float]]:
+        """Return the top-k (gloss, prob) pairs, highest first."""
         ...
 
 
-def _top_k(labels: list[str], probs: np.ndarray, k: int) -> list[tuple[str, float]]:
+def top_k_from_probs(labels: list[str], probs: np.ndarray, k: int) -> list[tuple[str, float]]:
     idx = np.argsort(probs)[::-1][:k]
     return [(labels[i], float(probs[i])) for i in idx]
 
@@ -34,21 +41,21 @@ class MockPredictor:
     def __init__(
         self,
         labels: list[str],
-        clip_len: int = 16,
+        frames: int = 16,
         seed: int = 0,
         hold_seconds: float = 3.0,
         delay_ms: tuple[float, float] = (30, 80),
         **_: object,
     ) -> None:
         self.labels = labels
-        self.clip_len = clip_len
+        self.frames = frames
         self.rng = np.random.default_rng(seed)
         self.hold_seconds = hold_seconds
         self.delay_ms = delay_ms
         self._dominant = int(self.rng.integers(len(labels)))
         self._since = time.monotonic()
 
-    def predict(self, frames: list[np.ndarray], top_k: int = 5) -> list[tuple[str, float]]:
+    def predict(self, clip: np.ndarray, top_k: int = 5) -> list[tuple[str, float]]:
         time.sleep(random.uniform(*self.delay_ms) / 1000)
         now = time.monotonic()
         if now - self._since > self.hold_seconds:
@@ -58,40 +65,41 @@ class MockPredictor:
         logits[self._dominant] += self.rng.uniform(3, 6)
         probs = np.exp(logits - logits.max())
         probs /= probs.sum()
-        return _top_k(self.labels, probs, top_k)
+        return top_k_from_probs(self.labels, probs, top_k)
 
 
 class TorchPredictor:
     """Template for a real PyTorch model (not implemented yet).
 
     Example models.json entry:
-        {"id": "i3d", "name": "I3D", "backend": "torch",
-         "checkpoint": "checkpoints/i3d.pt", "clip_len": 32, "input_size": 224}
+        {"id": "a_stgcn", "name": "A: ST-GCN", "input": "keypoints",
+         "config": "configs/a_stgcn.yaml", "backend": "torch",
+         "checkpoint": "checkpoints/a_stgcn_joint/best.pt"}
     """
 
     def __init__(
         self,
         labels: list[str],
         checkpoint: str,
-        clip_len: int = 16,
-        input_size: int = 224,
+        frames: int = 16,
+        size: int | None = None,
         device: str | None = None,
         **_: object,
     ) -> None:
         self.labels = labels
-        self.clip_len = clip_len
-        self.input_size = input_size
+        self.frames = frames
+        self.size = size
         # TODO: load the model, e.g.
         #   import torch
         #   self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
-        #   self.model = torch.load(checkpoint, map_location=self.device).eval()
+        #   self.model = <build from pipelines/<x>/model.py>; load_state_dict(torch.load(checkpoint))
         raise NotImplementedError(
             f"TorchPredictor not implemented yet (checkpoint={checkpoint}). Edit web/predictor.py"
         )
 
-    def predict(self, frames: list[np.ndarray], top_k: int = 5) -> list[tuple[str, float]]:
-        # TODO: preprocess to match training -> resize to input_size, normalise,
-        #   stack to a tensor (1, C, T, H, W), run the model with torch.no_grad(), apply softmax
+    def predict(self, clip: np.ndarray, top_k: int = 5) -> list[tuple[str, float]]:
+        # TODO: apply the SAME preprocessing as training (keypoint normalisation / RGB mean-std),
+        #   build a batch of 1, run under torch.no_grad(), softmax, then top_k_from_probs(...)
         raise NotImplementedError
 
 
