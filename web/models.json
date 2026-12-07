@@ -1,0 +1,5 @@
+[
+  {"id": "model_a", "name": "Model A (mock)", "backend": "mock", "clip_len": 16, "seed": 1},
+  {"id": "model_b", "name": "Model B (mock)", "backend": "mock", "clip_len": 32, "seed": 2, "delay_ms": [80, 150]},
+  {"id": "model_c", "name": "Model C (mock)", "backend": "mock", "clip_len": 16, "seed": 3, "delay_ms": [15, 40]}
+]

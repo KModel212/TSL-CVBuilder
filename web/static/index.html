@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TSL Live Demo</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>TSL Live Demo</h1>
+    <div class="controls">
+      <label class="field">
+        <span>Model</span>
+        <select id="model-select" disabled></select>
+      </label>
+      <span class="hint">Press 1 / 2 / 3 to switch models</span>
+      <button id="start-btn" class="btn primary">Start</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="camera-panel">
+      <div class="video-wrap">
+        <video id="video" autoplay playsinline muted></video>
+        <div id="video-overlay" class="video-overlay">Press Start to open the camera</div>
+      </div>
+      <canvas id="capture" hidden></canvas>
+    </section>
+
+    <section class="result-panel">
+      <div class="card top1">
+        <div class="label">Prediction</div>
+        <div id="top1-gloss" class="top1-gloss">—</div>
+        <div id="top1-prob" class="top1-prob"></div>
+      </div>
+
+      <div class="card">
+        <div class="label">Top 5</div>
+        <ol id="topk" class="topk"></ol>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div class="label">History</div>
+          <button id="clear-btn" class="btn small">Clear</button>
+        </div>
+        <div class="settings">
+          <label>Minimum confidence <output id="thr-out">0.50</output>
+            <input id="thr" type="range" min="0.1" max="0.95" step="0.05" value="0.5">
+          </label>
+          <label>Repeats in a row <output id="stable-out">3</output>
+            <input id="stable" type="range" min="1" max="8" step="1" value="3">
+          </label>
+        </div>
+        <ul id="history" class="history"></ul>
+      </div>
+
+      <div class="card">
+        <div class="label">Average latency per model</div>
+        <table class="latency-table">
+          <thead><tr><th>Model</th><th>avg (ms)</th><th>count</th></tr></thead>
+          <tbody id="latency-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="statusbar">
+    <span>Connection: <b id="st-conn">—</b></span>
+    <span>Model: <b id="st-model">—</b></span>
+    <span>FPS sent: <b id="st-fps">0</b></span>
+    <span>Latency: <b id="st-lat">—</b></span>
+    <span>Buffer: <b id="st-buf">—</b></span>
+    <span id="st-msg" class="msg"></span>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

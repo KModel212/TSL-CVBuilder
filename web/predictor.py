@@ -1,0 +1,101 @@
+"""Predictor interface and backend implementations.
+
+To plug in a real model, implement a class with the same shape as
+``Predictor`` and register it in ``BACKENDS``. Each entry in ``models.json``
+picks a backend by name; every other field in that entry is passed to the
+backend's constructor as keyword arguments.
+"""
+
+from __future__ import annotations
+
+import random
+import time
+from typing import Protocol
+
+import numpy as np
+
+
+class Predictor(Protocol):
+    clip_len: int
+
+    def predict(self, frames: list[np.ndarray], top_k: int = 5) -> list[tuple[str, float]]:
+        """Take a clip of RGB frames (H, W, 3, uint8) and return the top-k (gloss, prob) pairs, highest first."""
+        ...
+
+
+def _top_k(labels: list[str], probs: np.ndarray, k: int) -> list[tuple[str, float]]:
+    idx = np.argsort(probs)[::-1][:k]
+    return [(labels[i], float(probs[i])) for i in idx]
+
+
+class MockPredictor:
+    """Fake model for UI work: keeps one "dominant" class steady for a few seconds, then switches."""
+
+    def __init__(
+        self,
+        labels: list[str],
+        clip_len: int = 16,
+        seed: int = 0,
+        hold_seconds: float = 3.0,
+        delay_ms: tuple[float, float] = (30, 80),
+        **_: object,
+    ) -> None:
+        self.labels = labels
+        self.clip_len = clip_len
+        self.rng = np.random.default_rng(seed)
+        self.hold_seconds = hold_seconds
+        self.delay_ms = delay_ms
+        self._dominant = int(self.rng.integers(len(labels)))
+        self._since = time.monotonic()
+
+    def predict(self, frames: list[np.ndarray], top_k: int = 5) -> list[tuple[str, float]]:
+        time.sleep(random.uniform(*self.delay_ms) / 1000)
+        now = time.monotonic()
+        if now - self._since > self.hold_seconds:
+            self._dominant = int(self.rng.integers(len(self.labels)))
+            self._since = now
+        logits = self.rng.normal(0, 1, len(self.labels))
+        logits[self._dominant] += self.rng.uniform(3, 6)
+        probs = np.exp(logits - logits.max())
+        probs /= probs.sum()
+        return _top_k(self.labels, probs, top_k)
+
+
+class TorchPredictor:
+    """Template for a real PyTorch model (not implemented yet).
+
+    Example models.json entry:
+        {"id": "i3d", "name": "I3D", "backend": "torch",
+         "checkpoint": "checkpoints/i3d.pt", "clip_len": 32, "input_size": 224}
+    """
+
+    def __init__(
+        self,
+        labels: list[str],
+        checkpoint: str,
+        clip_len: int = 16,
+        input_size: int = 224,
+        device: str | None = None,
+        **_: object,
+    ) -> None:
+        self.labels = labels
+        self.clip_len = clip_len
+        self.input_size = input_size
+        # TODO: load the model, e.g.
+        #   import torch
+        #   self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+        #   self.model = torch.load(checkpoint, map_location=self.device).eval()
+        raise NotImplementedError(
+            f"TorchPredictor not implemented yet (checkpoint={checkpoint}). Edit web/predictor.py"
+        )
+
+    def predict(self, frames: list[np.ndarray], top_k: int = 5) -> list[tuple[str, float]]:
+        # TODO: preprocess to match training -> resize to input_size, normalise,
+        #   stack to a tensor (1, C, T, H, W), run the model with torch.no_grad(), apply softmax
+        raise NotImplementedError
+
+
+BACKENDS: dict[str, type] = {
+    "mock": MockPredictor,
+    "torch": TorchPredictor,
+}

@@ -1,1 +1,12 @@
 TSL-ONE-S.zip
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Model checkpoints
+checkpoints/
+*.pt
+*.pth
+*.onnx
