@@ -170,7 +170,8 @@ async def ws_predict(ws: WebSocket) -> None:
             clip = await run_in_threadpool(build_clip, records, cur_spec)
             prep_ms = (time.perf_counter() - t0) * 1000
             t0 = time.perf_counter()
-            top = await run_in_threadpool(cur_model.predict, clip, TOP_K)
+            h, w = record.rgb.shape[:2]
+            top = await run_in_threadpool(cur_model.predict, clip, TOP_K, frame_size=(w, h))
             model_ms = (time.perf_counter() - t0) * 1000
             await ws.send_json(
                 {

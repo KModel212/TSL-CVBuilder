@@ -17,6 +17,7 @@ rgb = ["torchvision", "timm", "decord", "opencv-python-headless"]
 demo = ["mediapipe", "opencv-python", "onnxruntime"]
 web = ["fastapi", "uvicorn[standard]", "pillow", "mediapipe>=0.10.30"]
 preprocess = ["mediapipe", "opencv-python-headless"]
+light = ["onnx", "onnxscript", "onnxruntime"]  # Pipeline C ONNX export and CPU timing
 dev = ["pytest", "ruff"]
 
 [build-system]
