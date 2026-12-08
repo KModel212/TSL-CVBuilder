@@ -39,6 +39,15 @@ Each run writes `checkpoints/a_stgcn_<stream>_seed<seed>/` with `log.csv`,
 the same command again to resume. A changed config is refused: use a new
 `run_name=` instead. Train every stream in `streams` for each seed (0, 1, 2).
 
+### Training on Colab
+
+[notebooks/colab_a_stgcn.ipynb](../../notebooks/colab_a_stgcn.ipynb) trains the
+streams and seeds on a Colab GPU (T4). First put `mediapipe-keypoints-*.zip` and
+`evaluation-confirmed.json` in a private `My Drive/TSL-data/` folder, then run all cells.
+Checkpoints go to `My Drive/TSL-data/checkpoints/`. After a disconnect, run all cells
+again: finished runs are skipped and unfinished ones resume from `last.pt`. Copy the
+run folders into your local `TSL_DATA_ROOT/checkpoints/` afterwards.
+
 ### Training on Kaggle
 
 [notebooks/kaggle_a_stgcn.ipynb](../../notebooks/kaggle_a_stgcn.ipynb) trains the
