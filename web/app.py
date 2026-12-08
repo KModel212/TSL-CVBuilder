@@ -1,4 +1,7 @@
-"""FastAPI server for the live TSL recognition demo.
+"""FastAPI server for the live TSL recognition demo / sign tutor.
+
+Pick a word on the left, copy its reference clip (web/reference.py), and the webcam
+prediction runs as before.
 
 Run with:  uvicorn web.app:app --reload
 """
@@ -7,13 +10,14 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import time
 from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -23,6 +27,7 @@ from tsl import keypoints as tsl_kp
 from tsl import mediapipe_holistic as mph
 
 from . import keypoints as kp
+from . import reference
 from .labels import load_labels
 from .registry import ModelLoadError, ModelRegistry, ModelSpec
 
@@ -58,6 +63,36 @@ def get_models() -> dict:
         "mediapipe": MEDIAPIPE,
         "window_s": WINDOW_SECONDS,
     }
+
+
+LOOPBACK = {"127.0.0.1", "::1", "localhost"}
+SHARE_CLIPS_ENV = "TSL_WEB_SHARE_CLIPS"  # "1": also serve reference clips to other machines
+
+
+@app.get("/api/vocab")
+def get_vocab() -> dict:
+    """Words for the tutor list, with their train-split reference clips (class order)."""
+    return {
+        "words": list(reference.vocabulary()),
+        "categories": reference.categories(),
+        "ffmpeg": reference.ffmpeg_path() is not None,
+        "videos_dir_found": reference.videos_dir().is_dir(),
+    }
+
+
+@app.get("/api/reference/{video_id}")
+async def get_reference(video_id: str, request: Request) -> FileResponse:
+    # The dataset videos are private: hand them only to a browser on this machine.
+    host = request.client.host if request.client else ""
+    if host not in LOOPBACK and os.environ.get(SHARE_CLIPS_ENV) != "1":
+        raise HTTPException(403, "Reference clips are only served to localhost")
+    try:
+        path = await run_in_threadpool(reference.transcoded, video_id)
+    except reference.ClipError as e:
+        raise HTTPException(e.status, str(e)) from e
+    return FileResponse(
+        path, media_type="video/mp4", headers={"Cache-Control": "private, no-store"}
+    )
 
 
 @dataclass

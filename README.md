@@ -25,7 +25,8 @@ owner token, for example `--owner KModel212` or `--owner Denchanon`.
 
 Shared scoring is implemented in `src/tsl/{data,logits,metrics,results}.py`.
 MediaPipe extraction, shared keypoint preparation, environment/data paths and
-the browser demo are implemented. Registered browser models are still mocks;
+the browser demo are implemented. In the browser demo Pipeline C runs its trained
+checkpoint; A and B are still mocks;
 pipeline models/datasets/training, crop/trim jobs and the native Python webcam
 demo remain scaffolds where marked TODO. Launcher notebooks are setup templates
 for those unfinished training entry points.
@@ -40,7 +41,7 @@ preprocess/     run once: MediaPipe extraction, upper-body crops, rest-pose trim
 pipelines/      one folder per owner: model.py, dataset.py, train.py
 fusion/         reserved for later work; outside the current scoring scope
 demo/           planned native Python webcam app (scaffold)
-web/            implemented browser demo; models are mocks until checkpoints exist
+web/            implemented browser demo; C is real, A / B are mocks until checkpoints exist
 configs/        one YAML per pipeline (starting values are [GUESS])
 notebooks/      Colab / Kaggle launchers (clone, install, set data root, run train)
 results/        runs.csv: one row per kept run
@@ -69,17 +70,25 @@ configuration merging remains TODO. The scoring CLI does not call that loader.
 
 ## Web demo
 
-A browser page that runs pipelines A / B / C live from the webcam. It shows top-1 / top-5, a history of recognised words, and MediaPipe time and model time per model, separately.
+A browser page laid out like a sign-language lesson. Pick a word from the dataset on the left, and an example clip of that sign plays next to your webcam so you can copy it. Pipelines A / B / C predict live from the webcam as before. The page shows top-1 / top-5, a history of recognised words, and MediaPipe time and model time per model, separately. The prediction does not depend on the chosen word.
 
 ```bash
 pip install -e ".[web]"
-uvicorn web.app:app --reload       # open http://localhost:8000, press Start
+brew install ffmpeg                # or apt install ffmpeg: needed to play the example clips
+uvicorn web.app:app --reload       # open http://localhost:8000, pick a word, press Start
 ```
 
 Switch models with the dropdown or keys `1` / `2` / `3` (= A / B / C), without restarting the server.
+`←` / `→` change the word, `R` replays the example and `/` focuses the word search. Words are grouped by category (the topic code in the video ID, e.g. `25` = sports in `01_25_0918`), in the dataset's own order within each category; the dropdown under the search box shows one category. The ไทย / EN button (or `L`) switches word names between Thai and English, in the list and the prediction panel. Thai names are display-only, from [web/glosses_th.json](web/glosses_th.json); the model, labels and logits keep the dataset's English glosses. The example can be slowed to 0.5× or 0.75× and is mirrored by default, so the signer's hands are on the same side as your mirrored camera image.
+
+**Example clips** ([web/reference.py](web/reference.py)):
+- They come from the **train split only**. Validation and test videos are never shown.
+- They are read from `TSL_VIDEOS_DIR`, otherwise `$TSL_DATA_ROOT/raw/`, otherwise `./TSL-ONE-S/`.
+- TSL-ONE-S videos are MPEG-4 Part 2, which browsers can't play. Each clip is transcoded to H.264 with `ffmpeg` (on `PATH`, or `TSL_FFMPEG`) the first time it is opened. It is then cached in `TSL_MODEL_CACHE/reference/` (default `~/.cache/tsl/reference/`), outside the repo.
+- These are private signer videos. The server sends them only to a browser on the same machine (`/api/reference/...` answers 403 for other hosts). Do not set `TSL_WEB_SHARE_CLIPS=1` or expose the server publicly, and never commit or share the cache.
 The first run downloads the MediaPipe model file to `TSL_MODEL_CACHE` (default `~/.cache/tsl/`, set in `.env`; shared with extraction).
 
-**Models** are registered in [web/models.json](web/models.json). All three are `mock` until the pipelines have checkpoints.
+**Models** are registered in [web/models.json](web/models.json). C uses its trained checkpoint `$TSL_DATA_ROOT/checkpoints/c_light_cnn/best.onnx` (backend `c_light`, needs `pip install -e ".[light]"` for ONNX Runtime). A and B are `mock` (random output, marked `[mock]` in the dropdown) until their pipelines have checkpoints. Without the checkpoint, C reports a load error in the page: switch to A / B or set `TSL_DATA_ROOT`.
 - `input`: `keypoints` (A, C) or `rgb` (B, upper-body crop).
 - `config`: the pipeline YAML; `frames`, `joints` (A, C) and `size` (B) are read from it.
 - `backend`: a class from `BACKENDS` in [web/predictor.py](web/predictor.py), `mock` or `torch` (`TorchPredictor` is still a template). Other fields such as `checkpoint` go to its constructor.

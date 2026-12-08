@@ -3,15 +3,17 @@
 models.json entry:
     {"id": "c_light", "name": "C: light real-time", "input": "keypoints",
      "config": "configs/c_light.yaml", "backend": "c_light",
-     "checkpoint": "checkpoints/c_light_cnn/best.onnx"}      (or best.pt)
+     "checkpoint": "$TSL_DATA_ROOT/checkpoints/c_light_cnn/best.onnx"}      (or best.pt)
 
-Relative checkpoint paths are read from the repo root. web/app.py hands over a clip already
+$VARS (from the environment or .env) and ~ are expanded; relative checkpoint paths are read
+from the repo root. web/app.py hands over a clip already
 through tsl.keypoints.prepare() and resample() for the YAML's `joints` and `frames`; the
 feature settings come from the checkpoint itself, so the demo matches how the model was trained.
 """
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import numpy as np
@@ -27,7 +29,9 @@ def _softmax(z: np.ndarray) -> np.ndarray:
 
 class CLightPredictor:
     def __init__(self, labels: list[str], checkpoint: str, frames: int = 32, **_: object) -> None:
-        path = Path(checkpoint)
+        from tsl import config  # noqa: F401 - loads .env, so $TSL_DATA_ROOT below expands
+
+        path = Path(os.path.expandvars(checkpoint)).expanduser()
         if not path.is_absolute():
             path = ROOT / path
         if not path.exists():

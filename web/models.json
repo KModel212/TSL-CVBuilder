@@ -1,7 +1,7 @@
 [
   {
     "id": "a_stgcn",
-    "name": "A: ST-GCN (skeleton)",
+    "name": "A: ST-GCN (skeleton) [mock]",
     "input": "keypoints",
     "config": "configs/a_stgcn.yaml",
     "backend": "mock",
@@ -10,7 +10,7 @@
   },
   {
     "id": "b_rgb",
-    "name": "B: RGB video",
+    "name": "B: RGB video [mock]",
     "input": "rgb",
     "config": "configs/b_rgb.yaml",
     "backend": "mock",
@@ -22,9 +22,8 @@
     "name": "C: light real-time",
     "input": "keypoints",
     "config": "configs/c_light.yaml",
-    "backend": "mock",
-    "seed": 3,
-    "delay_ms": [2, 8],
+    "backend": "c_light",
+    "checkpoint": "$TSL_DATA_ROOT/checkpoints/c_light_cnn/best.onnx",
     "default": true
   }
 ]
