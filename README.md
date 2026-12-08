@@ -88,7 +88,7 @@ Switch models with the dropdown or keys `1` / `2` / `3` (= A / B / C), without r
 - These are private signer videos. The server sends them only to a browser on the same machine (`/api/reference/...` answers 403 for other hosts). Do not set `TSL_WEB_SHARE_CLIPS=1` or expose the server publicly, and never commit or share the cache.
 The first run downloads the MediaPipe model file to `TSL_MODEL_CACHE` (default `~/.cache/tsl/`, set in `.env`; shared with extraction).
 
-**Models** are registered in [web/models.json](web/models.json). C uses its trained checkpoint `$TSL_DATA_ROOT/checkpoints/c_light_cnn/best.onnx` (backend `c_light`, needs `pip install -e ".[light]"` for ONNX Runtime). A and B are `mock` (random output, marked `[mock]` in the dropdown) until their pipelines have checkpoints. Without the checkpoint, C reports a load error in the page: switch to A / B or set `TSL_DATA_ROOT`.
+**Models** are registered in [web/models.json](web/models.json). C uses its trained checkpoint `$TSL_DATA_ROOT/checkpoints/c_light_v2/best.onnx` (backend `c_light`, needs `pip install -e ".[light]"` for ONNX Runtime). A and B are `mock` (random output, marked `[mock]` in the dropdown) until their pipelines have checkpoints. Without the checkpoint, C reports a load error in the page: switch to A / B or set `TSL_DATA_ROOT`.
 - `input`: `keypoints` (A, C) or `rgb` (B, upper-body crop).
 - `config`: the pipeline YAML; `frames`, `joints` (A, C) and `size` (B) are read from it.
 - `backend`: a class from `BACKENDS` in [web/predictor.py](web/predictor.py), `mock` or `torch` (`TorchPredictor` is still a template). Other fields such as `checkpoint` go to its constructor.

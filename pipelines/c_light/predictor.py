@@ -3,7 +3,7 @@
 models.json entry:
     {"id": "c_light", "name": "C: light real-time", "input": "keypoints",
      "config": "configs/c_light.yaml", "backend": "c_light",
-     "checkpoint": "$TSL_DATA_ROOT/checkpoints/c_light_cnn/best.onnx"}      (or best.pt)
+     "checkpoint": "$TSL_DATA_ROOT/checkpoints/c_light_v2/best.onnx"}      (or best.pt)
 
 $VARS (from the environment or .env) and ~ are expanded; relative checkpoint paths are read
 from the repo root. web/app.py hands over a clip already

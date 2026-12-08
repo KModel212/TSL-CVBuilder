@@ -23,7 +23,7 @@
     "input": "keypoints",
     "config": "configs/c_light.yaml",
     "backend": "c_light",
-    "checkpoint": "$TSL_DATA_ROOT/checkpoints/c_light_cnn/best.onnx",
+    "checkpoint": "$TSL_DATA_ROOT/checkpoints/c_light_v2/best.onnx",
     "default": true
   }
 ]

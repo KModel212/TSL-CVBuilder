@@ -173,3 +173,39 @@ def test_onnx_matches_torch(tmp_path, name):
     b = CLightPredictor(labels, str(out)).predict(clip, 5)
     assert [g for g, _ in a] == [g for g, _ in b]
     np.testing.assert_allclose([p for _, p in a], [p for _, p in b], atol=1e-4)
+
+
+def test_sweep_measure_and_csv(tmp_path):
+    pytest.importorskip("onnxruntime")
+    pytest.importorskip("onnxscript")
+    import csv
+
+    from pipelines.c_light import sweep
+
+    path, _ = _checkpoint(tmp_path)
+    state = torch.load(path, weights_only=False)
+    state.update(val_top1=0.5, epoch=9)
+    best = tmp_path / "c_sweep_tiny" / "best.pt"
+    best.parent.mkdir()
+    torch.save(state, best)
+    base = {**CFG, "model": "cnn1d", "embed_dim": 192, "run_name": "x", "seed": 0}
+    row = sweep.measure(best, lambda joints: [_prepared(seed=i) for i in range(3)], base, "test cpu")
+    assert row["run"] == "c_sweep_tiny" and row["changed"] == "embed_dim=32"
+    assert row["val_top1_pct"] == 50.0 and row["best_epoch"] == 10 and row["params"] > 0
+    assert row["onnx_ms"] > 0 and row["torch_ms"] > 0 and best.with_suffix(".onnx").exists()
+    out = tmp_path / "results.csv"
+    sweep.write_csv([row, {**row, "run": "c_sweep_tiny_s1", "seed": 1}], out)
+    with open(out, newline="") as f:
+        assert next(csv.reader(f)) == sweep.FIELDS
+    table = sweep.markdown([row, {**row, "run": "c_sweep_tiny_s1", "seed": 1}])
+    assert "| c_sweep_tiny | 2 | 50.00 (50.00-50.00)" in table
+
+
+def test_sweep_expand_seeds():
+    from pipelines.c_light import sweep
+
+    runs = sweep.expand(sweep.GRID, ["c_sweep_b2"], [1, 2])
+    assert runs == [("c_sweep_b2_s1", ["frames=32", "blocks=2", "run_name=c_sweep_b2_s1", "seed=1"]),
+                    ("c_sweep_b2_s2", ["frames=32", "blocks=2", "run_name=c_sweep_b2_s2", "seed=2"])]
+    with pytest.raises(SystemExit, match="not in GRID"):
+        sweep.expand(sweep.GRID, ["nope"], None)

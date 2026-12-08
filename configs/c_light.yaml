@@ -1,12 +1,12 @@
 # Starting values from the proposal (Section 6), all [GUESS]
-run_name: c_light_cnn       # checkpoints/<run_name>/ ; change it when you change the config
+run_name: c_light_v2        # checkpoints/<run_name>/ ; change it when you change the config
 pipeline: C                 # scoring tokens (docs/scoring.md): logits C_Denchanon_seed<n>_{val,test}_logits.npy
 owner: Denchanon
 keypoints: mediapipe
 
 # input features (features.py); stored in the checkpoint, the demo reads them from there
 joints: upper68             # tsl.keypoints.JOINT_SETS: upper68 | mp75 (the web demo reads this too)
-frames: 32
+frames: 48                  # sweep 2026-12-08: 81.8% val mean of 3 seeds vs 80.6% at 32 (pipelines/c_light/README.md)
 use_z: false                # MediaPipe z is noisy
 motion: true                # add frame-to-frame differences
 conf_threshold: 0.5         # points below this become zeros

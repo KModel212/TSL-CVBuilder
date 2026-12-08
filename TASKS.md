@@ -73,12 +73,12 @@ The live checklist also shows the file and notes for each task.
 |---|---|---|
 | ✅ | Dataset with normalization and motion | 1 |
 | ✅ | First 1D-CNN / GRU run | 2 |
-| 🔄 | Tune speed vs accuracy on CPU | 3 |
+| ✅ | Tune speed vs accuracy on CPU | 3 |
 | 🔄 | Export to ONNX and re-measure | 4 |
 | ⬜ | Freeze, test once, save logits (3 seeds) | 5 |
 | ⬜ | Write findings | 6 |
 
-Val top-1 so far: cnn1d 81.4%, gru 79.1% (not scored yet; logits and benchmark wait on the evaluation manifest).
+Sweep chose frames=48 (cnn1d, 240k params): 81.8% val top-1, mean of 3 seeds, against 80.6% for the old 32 frames; every config runs under 1.3 ms/clip in ONNX. Details in pipelines/c_light/README.md. Not scored yet: logits and the official benchmark wait on the evaluation manifest.
 
 ## Demo
 

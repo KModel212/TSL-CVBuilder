@@ -9,8 +9,8 @@ It is also the student in distillation (Section 7b, deferred for now).
 pip install -e ".[skeleton,dev,light]"
 python -m pipelines.c_light.train --config configs/c_light.yaml                  # train + val logits
 python -m pipelines.c_light.train --set model=gru run_name=c_light_gru           # GRU instead
-python -m pipelines.c_light.export_onnx --checkpoint $TSL_DATA_ROOT/checkpoints/c_light_cnn/best.pt
-python -m pipelines.c_light.benchmark  --checkpoint $TSL_DATA_ROOT/checkpoints/c_light_cnn/best.pt \
+python -m pipelines.c_light.export_onnx --checkpoint $TSL_DATA_ROOT/checkpoints/c_light_v2/best.pt
+python -m pipelines.c_light.benchmark  --checkpoint $TSL_DATA_ROOT/checkpoints/c_light_v2/best.pt \
     --hardware "describe the demo laptop"
 python -m pytest tests/test_c_light.py
 ```
@@ -35,7 +35,7 @@ Record findings in proposal Section 9.3.
 [features.py](features.py) does the same steps in training and in the demo:
 
 1. Training only: a random 80-100% window of the prepared clip.
-2. `tsl.keypoints.resample` to `frames` (32) frames. The demo's `web/app.py` already does this step.
+2. `tsl.keypoints.resample` to `frames` (48) frames. The demo's `web/app.py` already does this step.
 3. Training only ([dataset.py](dataset.py)): rotation ±15°, scale 0.85-1.15, shear ±0.15, drop a hand (10%). `augment.hflip` (default 0) mirrors the clip with the hands swapped, using `tsl.keypoints.hflip`.
 4. Per frame:
    - x, y of each joint, after points below `conf_threshold` become zeros
@@ -78,7 +78,7 @@ Backend `c_light` is registered in [web/predictor.py](../../web/predictor.py). A
 ```json
 {"id": "c_light", "name": "C: light real-time", "input": "keypoints",
  "config": "configs/c_light.yaml", "backend": "c_light",
- "checkpoint": "checkpoints/c_light_cnn/best.onnx", "default": true}
+ "checkpoint": "checkpoints/c_light_v2/best.onnx", "default": true}
 ```
 
 The checkpoint can be `.onnx` (onnxruntime, faster) or `.pt` (torch). A relative path is read from the repo root. The app reads `joints` and `frames` from the YAML.
@@ -96,10 +96,42 @@ The fake cache uses the real format, already narrowed to one joint set to save d
 
 On a quarter of the train clips, 30 epochs reach about 78% val top-1 in 15 s on an M-series CPU. Fake numbers say nothing about real accuracy. Never point `--out` at the real data root, and never give a throwaway manifest to the scorer's real `results/runs.csv`.
 
-## Speed (fake checkpoint, batch 1, MacBook arm CPU)
+## Speed vs accuracy (val, CPU)
 
-| Model | Params | torch ms/clip | ONNX Runtime ms/clip (benchmark.py) |
-|---|---|---|---|
-| cnn1d | 240,376 | 0.35 | 0.18 |
+Sweep of 2026-12-08 with [sweep.py](sweep.py). Each run changes one setting from the old default (cnn1d, embed 192, 3 blocks, kernel 5, 32 frames, upper68):
+
+```bash
+python -m pipelines.c_light.sweep train                  # GRID in sweep.py; skips finished runs
+python -m pipelines.c_light.sweep train --only c_sweep_f48 --seeds 1 2
+python -m pipelines.c_light.sweep collect                # -> TSL_DATA_ROOT/sweeps/c_light/results.csv
+```
+
+Validation only. No test logits, nothing in `results/runs.csv`. Times are batch-1 dev timings (median of 20 val clips, MacBook arm CPU, 8 cores), not the official `benchmark.py` number.
+
+| Config | Seeds | Val top-1 % (mean, min-max) | Params | ONNX ms/clip |
+|---|---|---|---|---|
+| **frames=48 (new default)** | 3 | **81.84** (80.56-83.12) | 240,376 | 0.4-0.7 |
+| kernel=3 | 3 | 81.41 (80.56-82.05) | 239,224 | 0.4-0.6 |
+| old default (frames=32) | 3 | 80.63 (79.06-81.41) | 240,376 | 0.3-0.6 |
+| embed_dim=256 | 1 | 81.84 | 369,592 | 0.4-0.5 |
+| frames=24 | 1 | 81.84 | 240,376 | 0.3 |
+| kernel=7 | 1 | 81.62 | 241,528 | 0.3-0.5 |
+| blocks=4 | 1 | 81.20 | 279,160 | 0.5-0.6 |
+| blocks=2 | 1 | 80.98 | 201,592 | 0.2 |
+| frames=48 kernel=3 | 1 | 80.98 | 239,224 | 0.6 |
+| joints=mp75 | 1 | 79.91 | 245,752 | 0.4 |
+| embed_dim=128 | 1 | 79.06 | 135,736 | 0.2-0.5 |
+| gru (hidden 192, 2 layers) | 1 | 79.06 | 533,368 | 0.9-1.3 |
+| embed_dim=96 | 1 | 76.92 | 92,632 | 0.2 |
+| gru (hidden 128, 1 layer) | 1 | 74.79 | 200,568 | 0.2-0.5 |
+
+How the default was chosen:
+
+- Every config runs in 0.2-1.3 ms per clip in ONNX Runtime, far under the 2 ms budget. MediaPipe takes tens of ms per frame, so the model's speed does not decide anything here.
+- Among configs within that budget, pick the best mean val top-1. Configs within 1 point of each other are a tie, and the tie goes to the smaller, faster one.
+- One seed is not enough. The same config moves 2.3-2.6 points between seeds. For example, frames=48 scored 83.12 at seed 0 but averages 81.84.
+- frames=48 beats the old default by 1.2 points on the 3-seed mean, with the same parameters. That is just over the 1-point rule and the seed ranges overlap, so it is a small win, not a clear one. kernel=3 (+0.8) counts as a tie.
+- Ruled out: smaller embeddings (-2.4 to -4.5), both GRUs (worse and slower than cnn1d), and mp75 (-1.5; the face points in upper68 help).
+- Timing noise is up to 2x between runs of the same model, so differences under about 0.3 ms mean nothing.
 
 MediaPipe time is separate (the web demo shows it).
