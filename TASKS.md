@@ -75,10 +75,10 @@ The live checklist also shows the file and notes for each task.
 | ✅ | First 1D-CNN / GRU run | 2 |
 | ✅ | Tune speed vs accuracy on CPU | 3 |
 | ✅ | Export to ONNX and re-measure | 4 |
-| 🔄 | Freeze, test once, save logits (3 seeds) | 5 |
+| ✅ | Freeze, test once, save logits (3 seeds) | 5 |
 | ⬜ | Write findings | 6 |
 
-Sweep chose frames=48 (cnn1d, 240k params): 81.8% val top-1, mean of 3 seeds, against 80.6% for the old 32 frames; every config runs under 1.3 ms/clip in ONNX. Details in pipelines/c_light/README.md. Default model c_light_v2 (best.onnx, 0.23 ms/clip in ONNX Runtime, dev timing) runs in the web demo. Freeze/test of c_light_v2 (seeds 0, 1, 2) started now that the evaluation manifest is in main.
+Sweep chose frames=48 (cnn1d, 240k params): 81.8% val top-1, mean of 3 seeds, against 80.6% for the old 32 frames; every config runs under 1.3 ms/clip in ONNX. Details in pipelines/c_light/README.md. Default model c_light_v2 (best.onnx, 0.23 ms/clip in ONNX Runtime, dev timing) runs in the web demo. Final (c_light_v2, seeds 0-2, logged in results/runs.csv): test top-1 83.47% ± 0.69, top-5 95.99% ± 0.35, val top-1 81.84% ± 1.05; model 0.40 ms/clip (ONNX, batch 1) and MediaPipe 2,535 ms/clip (43.6 ms/frame), both on a MacBook Air M3 8 GB. Seed 0's test inference ran twice (accidental identical rerun, disclosed in its report).
 
 ## Demo
 
