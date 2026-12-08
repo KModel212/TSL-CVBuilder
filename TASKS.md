@@ -26,34 +26,34 @@ The live checklist also shows the file and notes for each task.
 | ✅ | List the 4 + 4 mismatched clip IDs | KModel212 | 1 |
 | ⬜ | Resolve the mismatched clips with the data owner | KModel212 | 2 |
 | ✅ | Official split loader | KModel212 | 1 |
-| ⬜ | Create and share the evaluation manifest | Unassigned | 1 |
+| 🔄 | Create and commit the evaluation manifest | NoHaxJustTuL | 1 |
 | ✅ | MediaPipe extraction code | NoHaxJustTuL | 1 |
 | ✅ | Shared keypoint preparation | NoHaxJustTuL | 1 |
 | ✅ | Run MediaPipe on the 4,148 labelled clips | NoHaxJustTuL | 2 |
 | ⬜ | Upper-body crops | KModel212 | 2 |
 | ⬜ | Rest-pose trimming (optional) | Unassigned | 2 |
-| ⬜ | Private Kaggle dataset (caches only) | Unassigned | 2 |
+| 🔄 | Private Kaggle dataset (caches only) | NoHaxJustTuL | 2 |
 | ✅ | Scoring: top-1 / top-5 | KModel212 | 1 |
 | ✅ | Scoring: ms per clip | KModel212 | 1 |
 | ✅ | Save val/test logits | KModel212 | 1 |
 | ✅ | Log runs to results/runs.csv | KModel212 | 1 |
-| ⬜ | Shared training loop with resume | Unassigned | 1 |
-| ⬜ | Shared config (YAML, crops/checkpoints/logits paths) | Unassigned | 1 |
+| ✅ | Shared training loop with resume | NoHaxJustTuL | 1 |
+| ✅ | Shared config (YAML, crops/checkpoints/logits paths) | NoHaxJustTuL | 1 |
 | ⬜ | Whole-body keypoints (optional) | Unassigned | 3 |
 
 ## Pipeline A: ST-GCN (NoHaxJustTuL)
 
 | | Task | Day |
 |---|---|---|
-| ⬜ | Keypoint dataset | 1 |
-| ⬜ | ST-GCN model | 1 |
-| ⬜ | First joint-stream run | 2 |
-| ⬜ | Bone and motion streams | 3 |
+| ✅ | Keypoint dataset | 1 |
+| ✅ | ST-GCN model | 1 |
+| ✅ | First joint-stream run | 2 |
+| ✅ | Bone and motion streams | 3 |
 | ⬜ | Hand-only stream (optional) | 3 |
 | ⬜ | Rerun on whole-body keypoints (optional) | 4 |
-| ⬜ | Stream weights on validation | 5 |
-| ⬜ | Freeze, test once, save logits (3 seeds) | 5 |
-| ⬜ | Write findings | 6 |
+| ✅ | Stream weights on validation | 5 |
+| ✅ | Freeze, test once, save logits (3 seeds) | 5 |
+| ✅ | Write findings | 6 |
 
 ## Pipeline B: RGB video (KModel212)
 

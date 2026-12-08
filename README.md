@@ -24,11 +24,14 @@ owner token, for example `--owner KModel212` or `--owner Denchanon`.
   original document.
 
 Shared scoring is implemented in `src/tsl/{data,logits,metrics,results}.py`.
-MediaPipe extraction, shared keypoint preparation, environment/data paths and
-the browser demo are implemented. Registered browser models are still mocks;
-pipeline models/datasets/training, crop/trim jobs and the native Python webcam
-demo remain scaffolds where marked TODO. Launcher notebooks are setup templates
-for those unfinished training entry points.
+MediaPipe extraction, shared keypoint preparation, environment/data paths, YAML
+config loading, the shared training helpers (`src/tsl/training.py`: seeding,
+`last.pt` resume, `best.pt` on validation) and the browser demo are implemented.
+Pipeline A (ST-GCN) is implemented end to end; see
+[pipelines/a_stgcn/README.md](pipelines/a_stgcn/README.md). Registered browser
+models are still mocks; pipelines B and C, crop/trim jobs and the native Python
+webcam demo remain scaffolds where marked TODO. Launcher notebooks are setup
+templates for the training entry points.
 Fusion and distillation are deferred.
 
 ## Layout
@@ -59,13 +62,14 @@ cp .env.example .env               # set TSL_DATA_ROOT
 ```
 
 Python >= 3.10. The launchers in `notebooks/` provide Colab/Kaggle setup templates.
-Pipeline training commands become usable after their TODO implementations are
-completed. Copy `.env.example` to `.env` on Windows using your editor or
+Pipeline A trains with `python -m pipelines.a_stgcn.train`; B and C training
+commands become usable after their TODO implementations are completed. Copy `.env.example` to `.env` on Windows using your editor or
 `Copy-Item .env.example .env`.
 
 The current scoring CLI uses explicit paths and does not load `.env` or expand
-`TSL_DATA_ROOT` automatically. The shared config module loads `.env` for extraction/web data paths; YAML
-configuration merging remains TODO. The scoring CLI does not call that loader.
+`TSL_DATA_ROOT` automatically. The shared config module loads `.env` for data paths and
+`tsl.config.load_config(path, ["key=value", ...])` loads a pipeline YAML with
+command-line overrides. The scoring CLI does not call that loader.
 
 ## Web demo
 
