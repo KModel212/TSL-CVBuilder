@@ -74,18 +74,18 @@ The live checklist also shows the file and notes for each task.
 | ✅ | Dataset with normalization and motion | 1 |
 | ✅ | First 1D-CNN / GRU run | 2 |
 | ✅ | Tune speed vs accuracy on CPU | 3 |
-| 🔄 | Export to ONNX and re-measure | 4 |
-| ⬜ | Freeze, test once, save logits (3 seeds) | 5 |
+| ✅ | Export to ONNX and re-measure | 4 |
+| ⛔ | Freeze, test once, save logits (3 seeds) | 5 |
 | ⬜ | Write findings | 6 |
 
-Sweep chose frames=48 (cnn1d, 240k params): 81.8% val top-1, mean of 3 seeds, against 80.6% for the old 32 frames; every config runs under 1.3 ms/clip in ONNX. Details in pipelines/c_light/README.md. Not scored yet: logits and the official benchmark wait on the evaluation manifest.
+Sweep chose frames=48 (cnn1d, 240k params): 81.8% val top-1, mean of 3 seeds, against 80.6% for the old 32 frames; every config runs under 1.3 ms/clip in ONNX. Details in pipelines/c_light/README.md. Default model c_light_v2 (best.onnx, 0.23 ms/clip in ONNX Runtime, dev timing) runs in the web demo. Freeze/test is blocked: logits, scoring and the official benchmark need the evaluation manifest.
 
 ## Demo
 
 | | Task | Owner | Day |
 |---|---|---|---|
 | ✅ | Browser demo (mock models) | Denchanon | 1 |
-| ⬜ | Load real checkpoints in web demo | Unassigned | 6 |
+| 🔄 | Load real checkpoints in web demo | Denchanon (C) | 6 |
 | ⬜ | Measure real rest-pose positions (optional) | Denchanon | 3 |
 | ⬜ | Rest-pose segmenter | Denchanon | 4 |
 | ⬜ | Webcam demo app | Denchanon | 4 |
