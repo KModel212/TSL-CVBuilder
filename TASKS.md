@@ -86,10 +86,12 @@ Sweep chose frames=48 (cnn1d, 240k params): 81.8% val top-1, mean of 3 seeds, ag
 |---|---|---|---|
 | ✅ | Browser demo (mock models) | Denchanon | 1 |
 | 🔄 | Load real checkpoints in web demo | Denchanon (C) | 6 |
-| ⬜ | Measure real rest-pose positions (optional) | Denchanon | 3 |
-| ⬜ | Rest-pose segmenter | Denchanon | 4 |
+| ✅ | Measure real rest-pose positions (optional) | Denchanon | 3 |
+| ✅ | Rest-pose segmenter | Denchanon | 4 |
 | ⬜ | Webcam demo app | Denchanon | 4 |
 | ⬜ | Measure delay, test with new people | Denchanon | 6 |
+
+Rest pose and segmenter are in the web demo, [web/activity.py](web/activity.py): wrist heights measured on 400 train clips (mid-sign median at shoulder level, rest 0.46-0.67 shoulder widths lower); a sign starts after 3 hands-up frames and ends after 0.6 s without one. demo/segmenter.py (native app) is still a scaffold.
 
 ## Final stage
 
