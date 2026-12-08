@@ -26,7 +26,7 @@ The live checklist also shows the file and notes for each task.
 | ✅ | List the 4 + 4 mismatched clip IDs | KModel212 | 1 |
 | ⬜ | Resolve the mismatched clips with the data owner | KModel212 | 2 |
 | ✅ | Official split loader | KModel212 | 1 |
-| ⬜ | Create and share the evaluation manifest | Unassigned | 1 |
+| ✅ | Create and share the evaluation manifest | KModel212 | 1 |
 | ✅ | MediaPipe extraction code | NoHaxJustTuL | 1 |
 | ✅ | Shared keypoint preparation | NoHaxJustTuL | 1 |
 | ✅ | Run MediaPipe on the 4,148 labelled clips | NoHaxJustTuL | 2 |
@@ -75,10 +75,10 @@ The live checklist also shows the file and notes for each task.
 | ✅ | First 1D-CNN / GRU run | 2 |
 | ✅ | Tune speed vs accuracy on CPU | 3 |
 | ✅ | Export to ONNX and re-measure | 4 |
-| ⛔ | Freeze, test once, save logits (3 seeds) | 5 |
+| 🔄 | Freeze, test once, save logits (3 seeds) | 5 |
 | ⬜ | Write findings | 6 |
 
-Sweep chose frames=48 (cnn1d, 240k params): 81.8% val top-1, mean of 3 seeds, against 80.6% for the old 32 frames; every config runs under 1.3 ms/clip in ONNX. Details in pipelines/c_light/README.md. Default model c_light_v2 (best.onnx, 0.23 ms/clip in ONNX Runtime, dev timing) runs in the web demo. Freeze/test is blocked: logits, scoring and the official benchmark need the evaluation manifest.
+Sweep chose frames=48 (cnn1d, 240k params): 81.8% val top-1, mean of 3 seeds, against 80.6% for the old 32 frames; every config runs under 1.3 ms/clip in ONNX. Details in pipelines/c_light/README.md. Default model c_light_v2 (best.onnx, 0.23 ms/clip in ONNX Runtime, dev timing) runs in the web demo. Freeze/test of c_light_v2 (seeds 0, 1, 2) started now that the evaluation manifest is in main.
 
 ## Demo
 
