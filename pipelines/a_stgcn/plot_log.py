@@ -59,15 +59,16 @@ def plot(runs: list[Path], output: Path) -> Path:
             acc.annotate("top-1", (ep[-1], log["val_top1"][-1]), xytext=(6, 0),
                          textcoords="offset points", va="center", color=TEXT)
             loss.plot(ep, log["train_loss"], color=SERIES[0], lw=2)
-        else:  # several runs: top-1 per run
-            acc.plot(ep, log["val_top1"], color=color, lw=2, label=name)
-            loss.plot(ep, log["train_loss"], color=color, lw=2, label=name)
         best = max(range(len(ep)), key=lambda j: (log["val_top1"][j], -j))
+        best_text = f"best {log['val_top1'][best]:.2f}% (epoch {ep[best]:.0f})"
+        if not single:  # several runs: top-1 per run, best in the legend (labels would collide)
+            acc.plot(ep, log["val_top1"], color=color, lw=2, label=f"{name}: {best_text}")
+            loss.plot(ep, log["train_loss"], color=color, lw=2, label=name)
         acc.plot(ep[best], log["val_top1"][best], "o", ms=8, color=color if not single
                  else SERIES[0], mec="white", mew=2, zorder=5)
-        acc.annotate(f"best {log['val_top1'][best]:.2f}% (epoch {ep[best]:.0f})",
-                     (ep[best], log["val_top1"][best]), xytext=(0, -22),
-                     textcoords="offset points", ha="center", color=TEXT, fontsize=9)
+        if single:
+            acc.annotate(best_text, (ep[best], log["val_top1"][best]), xytext=(0, -22),
+                         textcoords="offset points", ha="center", color=TEXT, fontsize=9)
 
     _style(acc, "Validation accuracy (%)")
     acc.set_ylim(0, 100)
