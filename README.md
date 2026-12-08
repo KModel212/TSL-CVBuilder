@@ -121,10 +121,10 @@ evaluation/           per-seed metrics, timing reports and seed summaries
 
 `data/tsl_one_s_dataset.json` is the source metadata used to create the shared
 manifest. All pipelines use **`data/manifests/evaluation-confirmed.json`** for
-split membership, class indices and clip order. That runtime artifact is ignored
-by Git: obtain the team's shared copy after cloning, or have the data lead create
-it once as described in the scoring guide. Do not regenerate a separate manifest
-for each model or edit one by hand.
+split membership, class indices and clip order. It is committed to Git, so every
+clone has the same file (`manifest_sha256` `5feed9c1…2f5b39047`); `tests/test_data.py`
+fails if it changes. Do not regenerate a separate manifest for each model or edit
+one by hand.
 
 - Raw videos: team-only Google Drive. Never public GitHub, public links, or public Kaggle.
 - Kaggle: a **private** dataset with caches only.
