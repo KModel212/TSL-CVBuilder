@@ -92,4 +92,4 @@ see the [scoring guide](../../docs/scoring.md). Disclose any extra test run with
 `--test-run-count` / `--test-run-note`. Summarize seeds with
 `python -m tsl.metrics summarize`.
 
-Record findings in proposal Section 9.1. Fusion is deferred.
+Findings (proposal Section 9.1) are in [FINDINGS.md](FINDINGS.md). Fusion is deferred.

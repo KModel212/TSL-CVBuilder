@@ -47,13 +47,13 @@ The live checklist also shows the file and notes for each task.
 |---|---|---|
 | ✅ | Keypoint dataset | 1 |
 | ✅ | ST-GCN model | 1 |
-| ⬜ | First joint-stream run | 2 |
-| 🔄 | Bone and motion streams | 3 |
+| ✅ | First joint-stream run | 2 |
+| ✅ | Bone and motion streams | 3 |
 | ⬜ | Hand-only stream (optional) | 3 |
 | ⬜ | Rerun on whole-body keypoints (optional) | 4 |
-| 🔄 | Stream weights on validation | 5 |
-| ⬜ | Freeze, test once, save logits (3 seeds) | 5 |
-| ⬜ | Write findings | 6 |
+| ✅ | Stream weights on validation | 5 |
+| ✅ | Freeze, test once, save logits (3 seeds) | 5 |
+| ✅ | Write findings | 6 |
 
 ## Pipeline B: RGB video (KModel212)
 
