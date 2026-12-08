@@ -16,6 +16,7 @@
     latBody: $("latency-body"), conn: $("st-conn"), model: $("st-model"), fps: $("st-fps"),
     mp: $("st-mp"), lat: $("st-lat"), buf: $("st-buf"), msg: $("st-msg"),
     detPose: $("det-pose"), detLeft: $("det-left"), detRight: $("det-right"),
+    signState: $("sign-state"), gate: $("gate"), top1Label: $("top1-label"),
   };
   const ctx = el.canvas.getContext("2d");
 
@@ -34,6 +35,9 @@
     mediapipe: true,
     lang: localStorage.getItem("tsl-demo:lang") === "en" ? "en" : "th",
     thai: {},            // dataset gloss -> Thai name (display only; the model uses the gloss)
+    signing: false,      // server says the user is signing (web/activity.py)
+    signCommitted: false, // this sign already added a word to the history
+    idle: false,         // waiting for the user to sign (prediction paused)
   };
 
   // ---------- helpers ----------
@@ -103,7 +107,10 @@
     state.ws = ws;
     setConn(false, "connecting…");
 
-    ws.onopen = () => setConn(true, "connected");
+    ws.onopen = () => {
+      setConn(true, "connected");
+      ws.send(JSON.stringify({ type: "set_gate", on: el.gate.checked }));
+    };
     ws.onmessage = (ev) => handleMessage(JSON.parse(ev.data));
     ws.onclose = () => {
       setConn(false, "disconnected");
@@ -146,9 +153,14 @@
           el.model.textContent = modelName(msg.model_id);
         }
         break;
+      case "activity":
+        renderActivity(msg);
+        break;
       case "prediction":
         if (msg.model_id !== el.select.value) return; // ignore results that arrive after a model switch
+        renderActivity(msg);
         renderPrediction(msg);
+        renderTop1State();
         break;
     }
   }
@@ -186,6 +198,8 @@
     el.overlay.textContent = "Press Start to open the camera";
     el.start.textContent = "Start";
     el.start.classList.remove("running");
+    setSignState(null);
+    state.signing = false;
     el.top1Card.classList.add("stale");
   }
 
@@ -235,9 +249,51 @@
     node.classList.toggle("off", !on);
   }
 
+  // ---------- signing status ----------
+  const SIGN_TEXT = {
+    off: "Predicting all the time",
+    signing: "● Signing…",
+    idle: "Raise your hands to sign",
+    nobody: "Move back so your shoulders are in view",
+  };
+
+  function setSignState(kind) {
+    el.signState.hidden = !kind;
+    el.signState.className = `sign-state ${kind || ""}`;
+    el.signState.textContent = SIGN_TEXT[kind] || "";
+  }
+
+  // Both "activity" (not signing, no prediction) and "prediction" messages carry the status.
+  function renderActivity(msg) {
+    if (msg.detected) {
+      setDet(el.detPose, msg.detected.pose);
+      setDet(el.detLeft, msg.detected.left);
+      setDet(el.detRight, msg.detected.right);
+    }
+    if (msg.mediapipe_ms != null) el.mp.textContent = `${msg.mediapipe_ms.toFixed(0)} ms/frame`;
+    if (msg.mediapipe_error) setMsg(msg.mediapipe_error, "err");
+
+    const gated = msg.gated ?? true;
+    const signing = gated ? !!msg.signing : true;
+    if (signing && !state.signing) { resetStreak(); state.signCommitted = false; } // a new sign
+    state.signing = signing;
+
+    if (!gated) setSignState("off");
+    else if (msg.signing) setSignState("signing");
+    else setSignState(msg.body === false ? "nobody" : "idle");
+
+    state.idle = gated && !msg.signing;
+    renderTop1State();
+  }
+
+  // between signs the last result stays on screen, dimmed
+  function renderTop1State() {
+    el.top1Card.classList.toggle("stale", state.idle);
+    el.top1Label.textContent = state.idle && el.top1.dataset.glossText ? "Last sign" : "Prediction";
+  }
+
   function renderPrediction(msg) {
     const [best] = msg.top;
-    el.top1Card.classList.remove("stale");
     setGlossText(el.top1, best.gloss);
     el.top1Prob.textContent = `${(best.prob * 100).toFixed(1)}%`;
 
@@ -264,11 +320,6 @@
     el.lat.textContent = `${msg.model_ms.toFixed(0)} ms`;
     el.mp.textContent = msg.mediapipe_ms != null ? `${msg.mediapipe_ms.toFixed(0)} ms/frame` : "—";
     el.buf.textContent = `${msg.frames_buffered} frames / ${msg.window_s.toFixed(1)} s`;
-    setDet(el.detPose, msg.detected.pose);
-    setDet(el.detLeft, msg.detected.left);
-    setDet(el.detRight, msg.detected.right);
-    if (msg.mediapipe_error) setMsg(msg.mediapipe_error, "err");
-
     const l = (state.latency[msg.model_id] ??= { model: 0, mp: 0, mpN: 0, n: 0 });
     l.model += msg.model_ms;
     l.n += 1;
@@ -276,6 +327,10 @@
     renderLatency();
 
     updateHistory(best, msg.model_id);
+    // the last prediction of a sign sees the whole sign: use it if the streak never settled
+    if (msg.final && !state.signCommitted && best.prob >= parseFloat(el.thr.value)) {
+      addHistory(best.gloss, msg.model_id);
+    }
   }
 
   function resetStreak() {
@@ -292,16 +347,21 @@
 
     if (!s.committed && s.count >= need) {
       s.committed = true;
-      const li = document.createElement("li");
-      const word = document.createElement("span");
-      setGlossText(word, best.gloss);
-      li.appendChild(word);
-      const tag = document.createElement("small");
-      tag.textContent = modelName(modelId);
-      li.appendChild(tag);
-      el.history.prepend(li);
-      while (el.history.children.length > HISTORY_MAX) el.history.lastChild.remove();
+      addHistory(best.gloss, modelId);
     }
+  }
+
+  function addHistory(gloss, modelId) {
+    state.signCommitted = true;
+    const li = document.createElement("li");
+    const word = document.createElement("span");
+    setGlossText(word, gloss);
+    li.appendChild(word);
+    const tag = document.createElement("small");
+    tag.textContent = modelName(modelId);
+    li.appendChild(tag);
+    el.history.prepend(li);
+    while (el.history.children.length > HISTORY_MAX) el.history.lastChild.remove();
   }
 
   function renderLatency() {
@@ -582,6 +642,13 @@
   // ---------- events ----------
   el.start.addEventListener("click", () => (state.running ? stop() : start()));
   el.select.addEventListener("change", () => selectModel(el.select.value));
+  el.gate.checked = localStorage.getItem("tsl-demo:gate") !== "0";
+  el.gate.addEventListener("change", () => {
+    localStorage.setItem("tsl-demo:gate", el.gate.checked ? "1" : "0");
+    if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+      state.ws.send(JSON.stringify({ type: "set_gate", on: el.gate.checked }));
+    }
+  });
   el.clear.addEventListener("click", () => { el.history.innerHTML = ""; resetStreak(); });
   el.thr.addEventListener("input", () => (el.thrOut.textContent = parseFloat(el.thr.value).toFixed(2)));
   el.stable.addEventListener("input", () => (el.stableOut.textContent = el.stable.value));

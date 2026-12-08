@@ -28,6 +28,7 @@ from tsl import mediapipe_holistic as mph
 
 from . import keypoints as kp
 from . import reference
+from .activity import SigningDetector
 from .labels import load_labels
 from .registry import ModelLoadError, ModelRegistry, ModelSpec
 
@@ -35,6 +36,7 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 WINDOW_SECONDS = 2.5  # rolling buffer length (proposal 7b: last 2-3 s)
 MIN_SECONDS = 1.0  # don't predict before this much is buffered
 PREDICT_STRIDE = 4  # predict once every N new frames
+STATUS_STRIDE = 4  # while not predicting, report signing status every N frames
 TOP_K = 5
 
 labels = load_labels()
@@ -129,8 +131,13 @@ async def ws_predict(ws: WebSocket) -> None:
     buffer: deque[FrameRecord] = deque()
     mp_times: deque[float] = deque(maxlen=30)
     since_last = 0
+    since_status = 0
     model = None
     spec: ModelSpec | None = None
+    # Predict only while the user is signing (web/activity.py); the page can turn this off.
+    detector = SigningDetector()
+    gate = True
+    last_body: bool | None = None
 
     def process_frame(data: bytes) -> tuple[FrameRecord, float]:
         nonlocal extractor, extractor_error
@@ -182,6 +189,10 @@ async def ws_predict(ws: WebSocket) -> None:
                     await switch_model(str(data.get("id")))
                 elif data.get("type") == "reset":
                     buffer.clear()
+                    detector.reset()
+                    since_last = 0
+                elif data.get("type") == "set_gate":
+                    gate = bool(data.get("on", True))
                     since_last = 0
                 continue
 
@@ -198,11 +209,35 @@ async def ws_predict(ws: WebSocket) -> None:
             while buffer and record.t - buffer[0].t > WINDOW_SECONDS:
                 buffer.popleft()
             since_last += 1
+            since_status += 1
 
+            h, w = record.rgb.shape[:2]
+            act = detector.update(record.keypoints, w, h, record.t)
+            # without working MediaPipe there is nothing to gate on: predict as before
+            gated = gate and MEDIAPIPE and extractor_error is None
             span = record.t - buffer[0].t
-            if span < MIN_SECONDS or since_last < PREDICT_STRIDE:
+            if act.started:
+                since_last = 0
+            if gated and not act.signing and not act.ended:
+                if act.body != last_body or since_status >= STATUS_STRIDE:
+                    since_status, last_body = 0, act.body
+                    await ws.send_json(
+                        {
+                            "type": "activity",
+                            "signing": False,
+                            "body": act.body,
+                            "detected": kp.detected(record.keypoints),
+                            "mediapipe_ms": round(float(np.mean(mp_times)), 1) if mp_times else None,
+                            "mediapipe_error": extractor_error,
+                        }
+                    )
                 continue
-            since_last = 0
+            # a sign that just ended gets one last prediction over the whole sign
+            final = gated and act.ended
+            if span < MIN_SECONDS or (since_last < PREDICT_STRIDE and not final):
+                continue
+            since_last = since_status = 0
+            last_body = act.body
 
             cur_model, cur_spec = model, spec
             records = list(buffer)
@@ -226,6 +261,10 @@ async def ws_predict(ws: WebSocket) -> None:
                     "frames_buffered": len(records),
                     "window_s": round(span, 2),
                     "clip_shape": list(clip.shape),
+                    "signing": act.signing or not gated,
+                    "gated": gated,
+                    "final": final,
+                    "body": act.body,
                 }
             )
     except WebSocketDisconnect:

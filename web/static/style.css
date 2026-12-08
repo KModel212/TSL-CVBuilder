@@ -88,7 +88,18 @@ select {
 .stage-videos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
 @media (max-width: 700px) { .stage-videos { grid-template-columns: 1fr; } }
 .pane { margin: 0; }
-.pane figcaption { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.pane figcaption { color: var(--muted); font-size: 12px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.sign-state {
+  position: absolute; left: 10px; top: 10px; z-index: 2; padding: 4px 10px; border-radius: 999px;
+  font-size: 13px; font-weight: 600; background: rgba(0, 0, 0, .6); color: var(--text);
+  border: 1px solid var(--border);
+}
+.sign-state[hidden] { display: none; }
+.sign-state.signing { color: var(--ok); border-color: var(--ok); animation: pulse 1.2s ease-in-out infinite; }
+.sign-state.idle { color: var(--muted); }
+.sign-state.nobody { color: var(--warn); border-color: var(--warn); }
+.sign-state.off { color: var(--muted); border-style: dashed; }
+@keyframes pulse { 50% { opacity: .55; } }
 .ref-wrap video { object-fit: contain; }
 .ref-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; font-size: 13px; color: var(--muted); }
 .seg { display: inline-flex; gap: 2px; background: var(--bg); border-radius: 6px; padding: 2px; }
