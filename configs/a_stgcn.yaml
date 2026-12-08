@@ -1,8 +1,11 @@
-# Starting values from the proposal (Section 4), all [GUESS]
-run_name: a_stgcn_joint
+# Pipeline A: multi-stream ST-GCN. Starting values from the proposal (Section 4), all [GUESS].
+# One model is trained per stream and seed; ensemble.py picks stream weights on validation.
+# Override any key on the command line: key=value or dotted.key=value.
+run_name: a_stgcn         # checkpoints/<run_name>_<stream>_seed<seed>/
 keypoints: mediapipe
 joints: upper68           # tsl.keypoints.JOINT_SETS: upper68 | mp75
-streams: [joint]          # later: bone, joint_motion, bone_motion
+streams: [joint, bone, joint_motion, bone_motion]
+seeds: [0, 1, 2]
 frames: 32
 channels: [64, 64, 128, 128, 256, 256]
 temporal_kernel: 9
@@ -11,6 +14,17 @@ schedule: one_cycle
 epochs: 80
 batch_size: 64
 dropout: 0.3
+block_dropout: 0.0
 label_smoothing: 0.1
-mixup_prob: 0.5
-seed: 0
+mixup_prob: 0.5           # share of batches mixed
+mixup_alpha: 0.2
+augment:
+  temporal_crop: [0.8, 1.0]
+  rotate_deg: 15.0
+  scale: [0.85, 1.15]
+  shear: 0.15
+  hand_dropout: 0.1       # chance to drop one whole hand
+  hflip_prob: 0.0         # mirror + swap hands; 0 keeps signers' handedness
+num_workers: 0
+device: null              # null: cuda > mps > cpu
+ensemble_step: 0.1        # stream-weight grid step for ensemble.py
