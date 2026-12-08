@@ -35,17 +35,17 @@ otherwise.
 python -m tsl.metrics --help
 ```
 
-The manifest is a shared runtime artifact and is not included in Git. After
-cloning, obtain the team's existing manifest. If it has not been prepared, the
-data lead runs the following once and distributes that exact file:
+The manifest is committed to Git at `data/manifests/evaluation-confirmed.json`, so
+every clone already has it; do not run `prepare` again. Its `manifest_sha256` is
+`5feed9c1c75075738d93dbbceeb456586a61a4f87c42554598555462f5b39047`, and
+`tests/test_data.py` pins that value. For the record, it was created once with:
 
 ```sh
 python -m tsl.metrics prepare --metadata data/tsl_one_s_dataset.json --videos-dir data/raw --manifest data/manifests/evaluation-confirmed.json
 ```
 
 Use your actual raw-video directory for `--videos-dir`, for example
-`TSL-ONE-S/TSL-ONE-S`. The data lead creates the manifest once and shares the
-same file with all members. Class indices follow source JSON gloss order;
+`TSL-ONE-S/TSL-ONE-S`. Class indices follow source JSON gloss order;
 canonical clip order is ascending `video_id`. `tsl.data.classes()` and the default
 `load_split()` now use the shared manifest for the web/training APIs as well.
 Older externally trained checkpoints with gloss-ID-sorted heads must export their
@@ -53,7 +53,7 @@ actual stored gloss mapping; do not relabel their columns using a new mapping.
 Missing videos are reported without
 silently changing the split. See [data checks](data_check.md).
 
-If the shared manifest already exists, skip preparation. The command refuses to
+Because the shared manifest already exists, skip preparation. The command refuses to
 overwrite it. Changing inventory-audit options can change the manifest hash even
 when split membership is unchanged, so members should not generate separate
 copies independently.

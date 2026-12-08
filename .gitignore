@@ -6,6 +6,9 @@ TSL-ONE-S/
 # Data, caches, outputs (live under TSL_DATA_ROOT on the shared drive)
 /data/*
 !/data/tsl_one_s_dataset.json
+!/data/manifests/
+/data/manifests/*
+!/data/manifests/evaluation-confirmed.json
 checkpoints/
 logits/
 *.npy

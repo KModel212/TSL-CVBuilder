@@ -44,3 +44,12 @@ def test_signers_overlap_but_not_within_a_gloss():
         train = splits.get("train", set())
         assert not train & splits.get("val", set())
         assert not train & splits.get("test", set())
+
+
+def test_committed_manifest_is_the_shared_one():
+    manifest = data.load_manifest(data.MANIFEST_JSON)
+    assert manifest["manifest_sha256"] == (
+        "5feed9c1c75075738d93dbbceeb456586a61a4f87c42554598555462f5b39047"
+    )
+    assert manifest["metadata_sha256"] == data.file_sha256(data.DATASET_JSON)
+    assert manifest["audit"]["split_counts"] == {"train": 3327, "val": 468, "test": 357}
