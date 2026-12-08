@@ -17,7 +17,7 @@ python -m pytest tests/test_c_light.py
 
 Then score with the command `train` prints (`python -m tsl.metrics score ...`, add `--benchmark`).
 Follow the [shared scoring guide](../../docs/scoring.md). The scorer writes `results/runs.csv`, so do not add rows by hand.
-Record findings in proposal Section 9.3.
+Record findings in proposal Section 9.3; the current text is in [FINDINGS.md](FINDINGS.md).
 
 ## Input
 
