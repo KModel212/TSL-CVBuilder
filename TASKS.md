@@ -71,12 +71,14 @@ The live checklist also shows the file and notes for each task.
 
 | | Task | Day |
 |---|---|---|
-| ⬜ | Dataset with normalization and motion | 1 |
-| ⬜ | First 1D-CNN / GRU run | 2 |
-| ⬜ | Tune speed vs accuracy on CPU | 3 |
-| ⬜ | Export to ONNX and re-measure | 4 |
+| ✅ | Dataset with normalization and motion | 1 |
+| ✅ | First 1D-CNN / GRU run | 2 |
+| 🔄 | Tune speed vs accuracy on CPU | 3 |
+| 🔄 | Export to ONNX and re-measure | 4 |
 | ⬜ | Freeze, test once, save logits (3 seeds) | 5 |
 | ⬜ | Write findings | 6 |
+
+Val top-1 so far: cnn1d 81.4%, gru 79.1% (not scored yet; logits and benchmark wait on the evaluation manifest).
 
 ## Demo
 
