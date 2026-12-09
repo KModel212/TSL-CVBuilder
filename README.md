@@ -7,7 +7,7 @@ implementation status and agreed workflow are documented below.
 | Pipeline | Folder | Owner |
 |---|---|---|
 | A: multi-stream ST-GCN (skeleton) | `pipelines/a_stgcn/` | @NoHaxJustTuL (Member 1) |
-| B: RGB video model | `pipelines/b_rgb/` | @KModel212 (Member 2) |
+| B: RGB video model (cancelled 2026-12-09) | `pipelines/b_rgb/` | @KModel212 (Member 2) |
 | C: light real-time keypoint model | `pipelines/c_light/` | @Denchanon (Member 3) |
 
 These are GitHub usernames. Use the username without `@` as the scoring artifact
@@ -31,10 +31,14 @@ Pipeline A (ST-GCN) is implemented end to end; see
 [pipelines/a_stgcn/README.md](pipelines/a_stgcn/README.md). Pipeline C (light
 keypoint model) is implemented end to end; see
 [pipelines/c_light/README.md](pipelines/c_light/README.md). In the browser demo
-Pipeline C runs its trained checkpoint; A and B are still mocks. Pipeline B,
-crop/trim jobs and the native Python webcam demo remain scaffolds where marked
-TODO. Launcher notebooks are setup templates for the training entry points.
-Fusion and distillation are deferred.
+Pipeline C runs its trained checkpoint; A and B are still mocks.
+Pipeline B was cancelled on 2026-12-09 because RGB accuracy was too low: its
+R3D-18 baseline reached 64.96% validation top-1 and was never run on test. Its
+experiments stay recorded in [pipelines/b_rgb/README.md](pipelines/b_rgb/README.md).
+The crop/trim jobs and the native Python webcam demo remain scaffolds where
+marked TODO. Launcher notebooks are setup templates for the training entry points.
+The final stage, not started yet, fuses A + C and distils Pipeline A (teacher)
+into Pipeline C (student).
 
 ## Layout
 
@@ -43,9 +47,9 @@ src/tsl/        shared: config, split (data.py), keypoints, metrics, logits, res
 data/           versioned split metadata; local private inputs/outputs are ignored
 preprocess/     run once: MediaPipe extraction, upper-body crops, rest-pose trimming
 pipelines/      one folder per owner: model.py, dataset.py, train.py
-fusion/         reserved for later work; outside the current scoring scope
+fusion/         final stage: A + C fusion and A -> C distillation (not started)
 demo/           planned native Python webcam app (scaffold)
-web/            implemented browser demo; C is real, A / B are mocks until checkpoints exist
+web/            implemented browser demo; C is real, A is a mock until its checkpoint is loaded
 configs/        one YAML per pipeline (starting values are [GUESS])
 notebooks/      Colab / Kaggle launchers (clone, install, set data root, run train)
 results/        runs.csv: one row per kept run
@@ -154,8 +158,8 @@ one by hand.
 ## Shared evaluation (proposal 3.4)
 
 See the [scoring guide](docs/scoring.md) for per-model top-1/top-5 scoring,
-logit exports, latency measurement and seed summaries. Fusion and distillation
-are deferred.
+logit exports, latency measurement and seed summaries. Fusion (A + C) and
+distillation (A into C) are not started yet.
 
 Test scoring automatically requires a complete final report, including a
 matching validation report, benchmark and applicable preprocessing times.

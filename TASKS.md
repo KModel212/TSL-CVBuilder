@@ -5,7 +5,7 @@
 Use the live checklist or this file, whichever you like. Both are kept in sync.
 The live checklist also shows the file and notes for each task.
 
-✅ Done · 🔄 In progress · ⛔ Blocked · ⬜ To do
+✅ Done · 🔄 In progress · ⛔ Blocked · ⬜ To do · ❌ Cancelled
 
 ## Setup
 
@@ -13,10 +13,10 @@ The live checklist also shows the file and notes for each task.
 |---|---|---|---|
 | ✅ | Team proposal and repo structure | Everyone | 1 |
 | ✅ | Fill in Member 2's name | Everyone | 1 |
-| ⬜ | Record the data terms we agreed to | Everyone | 1 |
-| ⬜ | Set up the shared private Drive | Unassigned | 1 |
-| ⬜ | Decide GPU for B (or switch B to light D) | KModel212 | 2 |
-| ⬜ | Pick the demo laptop | Denchanon | 1 |
+| ✅ | Record the data terms we agreed to | Everyone | 1 |
+| ✅ | Set up the shared private Drive | Unassigned | 1 |
+| ❌ | Decide GPU for B (or switch B to light D) | KModel212 | 2 |
+| ✅ | Pick the demo laptop | Denchanon | 1 |
 
 ## Shared preprocessing and scoring
 
@@ -30,7 +30,7 @@ The live checklist also shows the file and notes for each task.
 | ✅ | MediaPipe extraction code | NoHaxJustTuL | 1 |
 | ✅ | Shared keypoint preparation | NoHaxJustTuL | 1 |
 | ✅ | Run MediaPipe on the 4,148 labelled clips | NoHaxJustTuL | 2 |
-| ⬜ | Upper-body crops | KModel212 | 2 |
+| ❌ | Upper-body crops | KModel212 | 2 |
 | ⬜ | Rest-pose trimming (optional) | Unassigned | 2 |
 | 🔄 | Private Kaggle dataset (caches only) | NoHaxJustTuL | 2 |
 | ✅ | Scoring: top-1 / top-5 | KModel212 | 1 |
@@ -55,17 +55,19 @@ The live checklist also shows the file and notes for each task.
 | ✅ | Freeze, test once, save logits (3 seeds) | 5 |
 | ✅ | Write findings | 6 |
 
-## Pipeline B: RGB video (KModel212)
+## Pipeline B: RGB video (KModel212), cancelled
 
 | | Task | Day |
 |---|---|---|
-| ⬜ | Backbone and data loader | 1 |
-| ⬜ | First fine-tuning run | 2 |
-| ⬜ | Augmentation, MixUp / CutMix | 3 |
-| ⬜ | Sign-pretrained weights, e.g. WLASL (optional) | 3 |
-| ⬜ | Multi-view test averaging | 5 |
-| ⬜ | Freeze, test once, save logits (3 seeds) | 5 |
-| ⬜ | Write findings | 6 |
+| ✅ | Backbone and data loader | 1 |
+| ✅ | First fine-tuning run | 2 |
+| ❌ | Augmentation, MixUp / CutMix | 3 |
+| ❌ | Sign-pretrained weights, e.g. WLASL (optional) | 3 |
+| ❌ | Multi-view test averaging | 5 |
+| ❌ | Freeze, test once, save logits (3 seeds) | 5 |
+| ❌ | Write findings | 6 |
+
+Cancelled 2026-12-09 because RGB accuracy was too low. The R3D-18 baseline (seed 0, Colab T4) reached 64.96% val top-1 and 89.74% top-5. No test inference was run. Experiments are recorded in pipelines/b_rgb/README.md.
 
 ## Pipeline C: real-time keypoints (Denchanon)
 
@@ -97,7 +99,7 @@ Rest pose and segmenter are in the web demo, [web/activity.py](web/activity.py):
 
 | | Task | Owner | Day |
 |---|---|---|---|
-| ⬜ | Fuse A + B | NoHaxJustTuL | 6 |
-| ⬜ | Teacher probabilities | KModel212 | 6 |
+| ⬜ | Fuse A + C | NoHaxJustTuL | 6 |
+| ⬜ | Teacher probabilities (Pipeline A) | NoHaxJustTuL | 6 |
 | ⬜ | Distilled student (C) | Denchanon | 6 |
 | ⬜ | Results table and findings | Everyone | 6 |
