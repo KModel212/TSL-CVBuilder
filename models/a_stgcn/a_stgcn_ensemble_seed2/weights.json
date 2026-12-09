@@ -1,0 +1,58 @@
+{
+ "seed": 2,
+ "streams": [
+  "joint",
+  "bone",
+  "joint_motion",
+  "bone_motion"
+ ],
+ "weights": [
+  0.0,
+  0.2,
+  0.3,
+  0.5
+ ],
+ "chosen_on": "val",
+ "val": {
+  "n_clips": 468,
+  "top1_correct": 408,
+  "top5_correct": 449,
+  "top1_pct": 87.17948717948718,
+  "top5_pct": 95.94017094017094,
+  "top5_k": 5
+ },
+ "val_per_stream": {
+  "joint": {
+   "n_clips": 468,
+   "top1_correct": 396,
+   "top5_correct": 444,
+   "top1_pct": 84.61538461538461,
+   "top5_pct": 94.87179487179488,
+   "top5_k": 5
+  },
+  "bone": {
+   "n_clips": 468,
+   "top1_correct": 392,
+   "top5_correct": 444,
+   "top1_pct": 83.76068376068376,
+   "top5_pct": 94.87179487179488,
+   "top5_k": 5
+  },
+  "joint_motion": {
+   "n_clips": 468,
+   "top1_correct": 383,
+   "top5_correct": 432,
+   "top1_pct": 81.83760683760684,
+   "top5_pct": 92.3076923076923,
+   "top5_k": 5
+  },
+  "bone_motion": {
+   "n_clips": 468,
+   "top1_correct": 398,
+   "top5_correct": 442,
+   "top1_pct": 85.04273504273505,
+   "top5_pct": 94.44444444444444,
+   "top5_k": 5
+  }
+ }
+}
