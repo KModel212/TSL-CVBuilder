@@ -16,6 +16,7 @@ from fastapi import HTTPException
 from tsl import data, keypoints
 from tsl import mediapipe_holistic as mph
 from web import app, reference
+from web.registry import _build_spec
 from web import keypoints as web_kp
 
 
@@ -23,9 +24,13 @@ def test_labels_follow_training_class_order():
     assert app.labels == list(data.classes())
 
 
-@pytest.mark.parametrize("model_id", ["a_stgcn", "c_light"])
-def test_keypoint_clip_is_prepared_like_training(model_id):
-    spec = app.registry.spec(model_id)
+# models.json lists only C; A's config is checked too, for when it returns to the page
+@pytest.mark.parametrize("entry", [
+    {"id": "a_stgcn", "input": "keypoints", "config": "configs/a_stgcn.yaml", "backend": "mock"},
+    {"id": "c_light", "input": "keypoints", "config": "configs/c_light.yaml", "backend": "c_light"},
+], ids=lambda e: e["id"])
+def test_keypoint_clip_is_prepared_like_training(entry):
+    spec = _build_spec(entry)
     rng = np.random.default_rng(0)
     raw = rng.uniform(0.2, 0.8, (40, mph.N_POINTS, 4)).astype(np.float32)
     rgb = np.zeros((360, 480, 3), np.uint8)
@@ -56,7 +61,7 @@ def test_page_busts_the_cache_of_its_assets():
 
 
 def test_rgb_clip_shape():
-    spec = app.registry.spec("b_rgb")
+    spec = _build_spec({"id": "b_rgb", "input": "rgb", "config": "configs/b_rgb.yaml", "backend": "mock"})
     frame = app.FrameRecord(0.0, np.zeros((360, 480, 3), np.uint8),
                             np.zeros((mph.N_POINTS, 4), np.float32))
     assert app.build_clip([frame] * 5, spec).shape == (spec.frames, spec.size, spec.size, 3)

@@ -13,7 +13,7 @@
     canvas: $("capture"), top1Card: document.querySelector(".top1"), top1: $("top1-gloss"),
     top1Prob: $("top1-prob"), topk: $("topk"), history: $("history"), clear: $("clear-btn"),
     thr: $("thr"), thrOut: $("thr-out"), stable: $("stable"), stableOut: $("stable-out"),
-    latBody: $("latency-body"), conn: $("st-conn"), model: $("st-model"), fps: $("st-fps"),
+    conn: $("st-conn"), model: $("st-model"), fps: $("st-fps"),
     mp: $("st-mp"), lat: $("st-lat"), buf: $("st-buf"), msg: $("st-msg"),
     detPose: $("det-pose"), detLeft: $("det-left"), detRight: $("det-right"),
     signState: $("sign-state"), gate: $("gate"), top1Label: $("top1-label"),
@@ -33,7 +33,6 @@
     inFlight: false,
     sentThisSecond: 0,
     streak: { gloss: null, count: 0, committed: false },
-    latency: {},         // modelId -> { model, mp, n }
     mediapipe: true,
     lang: localStorage.getItem("tsl-demo:lang") === "en" ? "en" : "th",
     thai: {},            // dataset gloss -> Thai name (display only; the model uses the gloss)
@@ -88,7 +87,8 @@
     const initial = data.models.some((m) => m.id === saved) ? saved : data.default;
     el.select.value = initial;
     el.select.disabled = false;
-    renderLatency();
+    // one model in web/models.json: nothing to switch, so no dropdown
+    $("model-field").hidden = data.models.length < 2;
   }
 
   function selectModel(id) {
@@ -148,7 +148,6 @@
         el.select.value = msg.model.id;
         setMsg(`Using ${modelInfo(msg.model)}`);
         clearPrediction();
-        renderLatency();
         break;
       case "error":
         setMsg(msg.message, "err");
@@ -406,11 +405,6 @@
     el.lat.textContent = `${msg.model_ms.toFixed(0)} ms`;
     el.mp.textContent = msg.mediapipe_ms != null ? `${msg.mediapipe_ms.toFixed(0)} ms/frame` : "—";
     el.buf.textContent = `${msg.frames_buffered} frames / ${msg.window_s.toFixed(1)} s`;
-    const l = (state.latency[msg.model_id] ??= { model: 0, mp: 0, mpN: 0, n: 0 });
-    l.model += msg.model_ms;
-    l.n += 1;
-    if (msg.mediapipe_ms != null) { l.mp += msg.mediapipe_ms; l.mpN += 1; }
-    renderLatency();
 
     updateHistory(best, msg.model_id);
     // the last prediction of a sign sees the whole sign: use it if the streak never settled
@@ -448,28 +442,6 @@
     li.appendChild(tag);
     el.history.prepend(li);
     while (el.history.children.length > HISTORY_MAX) el.history.lastChild.remove();
-  }
-
-  function renderLatency() {
-    el.latBody.innerHTML = "";
-    for (const m of state.models) {
-      const l = state.latency[m.id];
-      const tr = document.createElement("tr");
-      if (m.id === state.modelId) tr.className = "active";
-      const cells = [
-        m.name,
-        INPUT_LABEL[m.input] ?? m.input,
-        l ? (l.model / l.n).toFixed(1) : "—",
-        l && l.mpN ? (l.mp / l.mpN).toFixed(1) : "—",
-        l ? l.n : 0,
-      ];
-      for (const c of cells) {
-        const td = document.createElement("td");
-        td.textContent = c;
-        tr.appendChild(td);
-      }
-      el.latBody.appendChild(tr);
-    }
   }
 
   // ---------- lesson: word list + reference clip ----------

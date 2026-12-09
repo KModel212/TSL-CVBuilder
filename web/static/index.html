@@ -10,11 +10,10 @@
   <header class="topbar">
     <h1>TSL Sign CV Builder</h1>
     <div class="controls">
-      <label class="field">
+      <label class="field" id="model-field">
         <span>Model</span>
         <select id="model-select" disabled></select>
       </label>
-      <span class="hint">1 / 2 / 3 switch models · ← / → words · R replay · L ไทย/EN</span>
       <button id="start-btn" class="btn primary">Start</button>
     </div>
   </header>
@@ -116,14 +115,6 @@
           </label>
         </div>
         <ul id="history" class="history"></ul>
-      </div>
-
-      <div class="card">
-        <div class="label">Average latency per model</div>
-        <table class="latency-table">
-          <thead><tr><th>Model</th><th>Input</th><th>model (ms/clip)</th><th>MediaPipe (ms/frame)</th><th>count</th></tr></thead>
-          <tbody id="latency-body"></tbody>
-        </table>
       </div>
     </section>
   </main>

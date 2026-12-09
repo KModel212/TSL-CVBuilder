@@ -1,23 +1,5 @@
 [
   {
-    "id": "a_stgcn",
-    "name": "A: ST-GCN (skeleton) [mock]",
-    "input": "keypoints",
-    "config": "configs/a_stgcn.yaml",
-    "backend": "mock",
-    "seed": 1,
-    "delay_ms": [40, 90]
-  },
-  {
-    "id": "b_rgb",
-    "name": "B: RGB video [mock]",
-    "input": "rgb",
-    "config": "configs/b_rgb.yaml",
-    "backend": "mock",
-    "seed": 2,
-    "delay_ms": [80, 150]
-  },
-  {
     "id": "c_light",
     "name": "C: light real-time",
     "input": "keypoints",
