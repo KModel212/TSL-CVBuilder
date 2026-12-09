@@ -32,7 +32,7 @@ Pipeline A (ST-GCN) is implemented end to end; see
 [pipelines/a_stgcn/README.md](pipelines/a_stgcn/README.md). Pipeline C (light
 keypoint model) is implemented end to end; see
 [pipelines/c_light/README.md](pipelines/c_light/README.md). In the browser demo
-only Pipeline C is shown, with its trained checkpoint.
+you can pick Pipeline C or the distilled student CKD, each with its trained weights.
 Pipeline B was cancelled on 2026-12-09 because RGB accuracy was too low: its
 R3D-18 baseline reached 64.96% validation top-1 and was never run on test. Its
 experiments stay recorded in [pipelines/b_rgb/README.md](pipelines/b_rgb/README.md).
@@ -55,7 +55,7 @@ pipelines/      one folder per owner: model.py, dataset.py, train.py
 fusion/         final stage: A -> C distillation (done), A + C fusion (not started)
 models/         published final weights: a_stgcn/ (A, best.pt), ckd/ (CKD, ONNX)
 demo/           planned native Python webcam app (scaffold)
-web/            implemented browser demo; shows Pipeline C only
+web/            implemented browser demo; C or CKD, picked in the page
 configs/        one YAML per pipeline (starting values are [GUESS])
 notebooks/      Colab / Kaggle launchers (clone, install, set data root, run train)
 results/        runs.csv: one row per kept run
@@ -86,7 +86,7 @@ command-line overrides. The scoring CLI does not call that loader.
 
 ## Web demo
 
-A browser page laid out like a sign-language lesson. Pick a word from the dataset on the left, and an example clip of that sign plays next to your webcam so you can copy it. Pipeline C predicts live from the webcam. The page shows top-1 / top-5, and MediaPipe time and model time in the status bar. The prediction does not depend on the chosen word. The camera view draws your skeleton (upper-body pose and both hands) from the server's MediaPipe landmarks, the same ones the models get, so it trails the video by about one round trip; untick "Skeleton" to hide it.
+A browser page laid out like a sign-language lesson. Pick a word from the dataset on the left, and an example clip of that sign plays next to your webcam so you can copy it. Pipeline C or CKD (C distilled from A) predicts live from the webcam. The page shows top-1 / top-5, and MediaPipe time and model time in the status bar. The prediction does not depend on the chosen word. The camera view draws your skeleton (upper-body pose and both hands) from the server's MediaPipe landmarks, the same ones the models get, so it trails the video by about one round trip; untick "Skeleton" to hide it.
 
 ```bash
 pip install -e ".[web]"
@@ -94,7 +94,7 @@ brew install ffmpeg                # or apt install ffmpeg: needed to play the e
 uvicorn web.app:app --reload       # open http://localhost:8000, pick a word, press Start
 ```
 
-With more than one entry in `web/models.json`, a dropdown and keys `1` / `2` / `3` switch models without restarting the server; with only C it is hidden.
+The page opens on CKD (`"default": true` in `web/models.json`) unless you picked a model before, which the page remembers. The Model dropdown at the top (or keys `1` / `2`) switches between C and CKD without restarting the server; with only one entry in `web/models.json` it is hidden.
 `←` / `→` change the word, `R` replays the example and `/` focuses the word search. Words are grouped by category (the topic code in the video ID, e.g. `25` = sports in `01_25_0918`), in the dataset's own order within each category; the dropdown under the search box shows one category. The ไทย / EN button (or `L`) switches word names between Thai and English, in the list and the prediction panel. Thai names are display-only, from [web/glosses_th.json](web/glosses_th.json); the model, labels and logits keep the dataset's English glosses. The example can be slowed to 0.5× or 0.75× and is mirrored by default, so the signer's hands are on the same side as your mirrored camera image.
 
 **Example clips** ([web/reference.py](web/reference.py)):
@@ -104,7 +104,7 @@ With more than one entry in `web/models.json`, a dropdown and keys `1` / `2` / `
 - These are private signer videos. The server sends them only to a browser on the same machine (`/api/reference/...` answers 403 for other hosts). Do not set `TSL_WEB_SHARE_CLIPS=1` or expose the server publicly, and never commit or share the cache.
 The first run downloads the MediaPipe model file to `TSL_MODEL_CACHE` (default `~/.cache/tsl/`, set in `.env`; shared with extraction).
 
-**Models** are registered in [web/models.json](web/models.json). C uses its trained checkpoint `$TSL_DATA_ROOT/checkpoints/c_light_v2/best.onnx` (backend `c_light`, needs `pip install -e ".[light]"` for ONNX Runtime). It is the only entry: A and B were mocks (backend `mock`, random output) and were taken off the page; add an entry back to show a model again. Without the checkpoint, C reports a load error in the page: set `TSL_DATA_ROOT`.
+**Models** are registered in [web/models.json](web/models.json). C uses its trained checkpoint `$TSL_DATA_ROOT/checkpoints/c_light_v2/best.onnx` (backend `c_light`, needs `pip install -e ".[light]"` for ONNX Runtime). CKD uses the same `c_light` backend with [models/ckd/ckd_a70_t2_seed0.onnx](models/ckd/), which ships in the repo, so it works without `TSL_DATA_ROOT`. Seed 0 ties seed 2 for best validation top-1 (83.33); it was not picked by test score. A and B were mocks and are off the page; add an entry back to show a model again. Without the checkpoint, C reports a load error in the page: set `TSL_DATA_ROOT`.
 - `input`: `keypoints` (A, C) or `rgb` (B, upper-body crop).
 - `config`: the pipeline YAML; `frames`, `joints` (A, C) and `size` (B) are read from it.
 - `backend`: a class from `BACKENDS` in [web/predictor.py](web/predictor.py), `mock` or `torch` (`TorchPredictor` is still a template). Other fields such as `checkpoint` go to its constructor.

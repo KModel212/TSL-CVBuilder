@@ -30,7 +30,7 @@ The official split is signer-disjoint **per sign**: signer prefixes overlap acro
 |---|---|---|---|---|
 | 7 Dec | Data check, official split, MediaPipe extraction of all clips, scoring and results log | Extraction and keypoint preparation (shared jobs) | Backbone and data loader | Model, training, ONNX export, browser demo |
 | 8 Dec | Evaluation manifest committed | ST-GCN, 4 streams × 3 seeds, ensemble weights, test once, findings | R3D-18 fine-tuning run | Speed vs accuracy sweep, test once, findings, rest-pose segmenter |
-| 9 Dec | Weights published (`models/`) | Distillation of A into C (CKD), test once | Results recorded; cancelled | Web demo shows only C, skeleton overlay |
+| 9 Dec | Weights published (`models/`) | Distillation of A into C (CKD), test once | Results recorded; cancelled | Skeleton overlay; web demo offers C or CKD, opens on CKD |
 
 ## 2. Data handling rules
 
@@ -179,7 +179,7 @@ Planned as A + B. With B cancelled it becomes A + C, with weights chosen on vali
 1. The browser demo (`web/`) runs MediaPipe Holistic on the webcam stream on the local server and keeps the last 2.5 s of frames. The browser sends frames to that server; none are saved.
 2. **Rest pose,** measured on 400 train clips: mid-sign, the highest wrist is at shoulder level (median); at rest it is 0.46–0.67 shoulder widths lower.
 3. **Segment:** a sign starts when a wrist rises above half a shoulder width below the shoulders for 3 frames, and ends after 0.6 s with no raised hand. One prediction covers the whole sign.
-4. The page shows Pipeline C's top-1 and top-5. The CKD ONNX file can replace C by changing `web/models.json`.
+4. The page offers C and CKD (seed 0 of `models/ckd/`) in a Model dropdown and opens on CKD. It shows top-1 and top-5.
 5. **Not done yet:** the native Python webcam app, measuring the delay from sign end to word (target under 300 ms), and testing with people not in the dataset.
 
 ## 8. Shared results log
@@ -265,7 +265,7 @@ The R3D-18 baseline (Kinetics-400, full frame, 16 frames at 112 px, Colab T4, se
 
 **Distilled student result:** CKD (alpha 0.7, T 2) reaches 85.43 ± 0.91 test top-1, +1.96 over C alone, at the same 240k parameters and under 1 ms per clip. Distillation also narrowed the seed spread on validation (0.64 points against 2.56). T = 1 was worse than no teacher, because the in-sample teacher is nearly a hard label at T = 1.
 
-**Live demo notes:** the browser demo runs Pipeline C live with the rest-pose segmenter. MediaPipe limits the frame rate. The delay and the test with new people are not measured yet.
+**Live demo notes:** the browser demo runs CKD by default (C one click away) with the rest-pose segmenter. MediaPipe limits the frame rate. The delay and the test with new people are not measured yet.
 
 ## 10. Open questions
 

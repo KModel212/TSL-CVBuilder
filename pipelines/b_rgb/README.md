@@ -110,7 +110,7 @@ This baseline does **not** use keypoints, upper-body crops or rest-pose trimming
 There is no MediaPipe extraction to time. Resize/padding and decode are outside
 model-only latency. A final report records explicit N/A reasons for keypoint
 extraction and cropping; it does not claim zero end-to-end preprocessing time.
-The web demo now shows only Pipeline C. Its upper-body crops differ from this
+The web demo now offers only the keypoint models C and CKD. Its upper-body crops differ from this
 baseline, so this checkpoint was never registered as a web model.
 
 ## Validation, benchmark and final test

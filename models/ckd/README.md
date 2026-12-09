@@ -12,6 +12,6 @@ These are ONNX exports of the distilled student `CKD` (c_light_v2 trained with A
 - **Source:** these files are the `best.onnx` exports of the scored `best.pt` checkpoints. Only the exporter's debug strings, which held local file paths, were removed; the outputs are identical (max difference 0.0). The `best.pt` files are not published. The scored `checkpoint_id` is the SHA-256 of `best.pt`, so it differs from this file's hash.
 - **Speed:** 0.29–0.52 ms per clip in ONNX Runtime on an Apple M5 CPU (batch 1). MediaPipe extraction takes about 629 ms per clip on the same machine.
 
-To use one in the web demo, point the C entry of `web/models.json` at it, for example `"checkpoint": "models/ckd/ckd_a70_t2_seed0.onnx"` (a relative path is read from the repo root).
+The web demo registers seed 0 as the `ckd` entry of `web/models.json` and opens on it. Seed 0 ties seed 2 for best validation top-1 (83.33); it was not picked by test score. To try another seed, change that entry's `checkpoint` (a relative path is read from the repo root).
 
 Trained on TSL-ONE-S under the dataset owner's terms. No videos or frames are included.
