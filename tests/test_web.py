@@ -39,6 +39,17 @@ def test_keypoint_clip_is_prepared_like_training(entry):
     np.testing.assert_array_equal(app.build_clip(records, spec), expected)
 
 
+def test_ckd_loads_from_the_repo():
+    """CKD ships in models/ckd/, so the page can offer it without TSL_DATA_ROOT."""
+    pytest.importorskip("onnxruntime")
+    spec = app.registry.spec("ckd")
+    raw = np.random.default_rng(0).uniform(0.2, 0.8, (40, mph.N_POINTS, 4)).astype(np.float32)
+    rgb = np.zeros((360, 480, 3), np.uint8)
+    clip = app.build_clip([app.FrameRecord(i / 15, rgb, f) for i, f in enumerate(raw)], spec)
+    top = app.registry.get("ckd").predict(clip, 5)
+    assert len(top) == 5 and all(g in app.labels for g, _ in top)
+
+
 def test_skeleton_is_compact_json():
     kp = np.zeros((mph.N_POINTS, 4), np.float32)
     kp[mph.POSE, :2] = 0.5
