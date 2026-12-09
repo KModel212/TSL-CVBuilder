@@ -3,7 +3,7 @@
 Owner: @Denchanon (Member 3). Scoring owner token: `Denchanon`, pipeline `C`.
 
 A small model on MediaPipe keypoints that is fast enough for the live demo (proposal Section 6).
-It is also the student in distillation (Section 7b, deferred for now).
+It is also the student in distillation (Section 7b): see [fusion/README.md](../../fusion/README.md) for the distilled `CKD` result.
 
 ```bash
 pip install -e ".[skeleton,dev,light]"
@@ -67,7 +67,9 @@ The depthwise conv is written as a sum of shifted copies, not `nn.Conv1d`. It is
   - It uses ONNX Runtime when `best.onnx` exists.
   - `checkpoint_id` is the SHA-256 of `best.pt`, so it matches the score command.
 
-## Distillation (deferred)
+## Distillation
+
+Done in [fusion/](../../fusion/README.md) with Pipeline A as teacher (alpha 0.7, T 2): 85.43% ± 0.91 test top-1. The mechanism:
 
 Set `distill.teacher` to a `.npy` of shape `(3327, 184)`. Each row holds the teacher's probabilities, softened at `distill.temperature` (2), for one train clip. Rows are in `tsl.data.load_split("train")` order (`video_id` order). The loss is `alpha · T² · KL + (1 - alpha) · CE` with alpha 0.7.
 

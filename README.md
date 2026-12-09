@@ -37,8 +37,10 @@ R3D-18 baseline reached 64.96% validation top-1 and was never run on test. Its
 experiments stay recorded in [pipelines/b_rgb/README.md](pipelines/b_rgb/README.md).
 The crop/trim jobs and the native Python webcam demo remain scaffolds where
 marked TODO. Launcher notebooks are setup templates for the training entry points.
-The final stage, not started yet, fuses A + C and distils Pipeline A (teacher)
-into Pipeline C (student).
+The final stage distils Pipeline A (teacher) into Pipeline C (student): the
+distilled student `CKD` reaches 85.43% ± 0.91 test top-1 against C's 83.47%, at
+the same size and speed ([fusion/README.md](fusion/README.md)). Fusing A + C is
+not started.
 
 ## Layout
 
@@ -47,7 +49,7 @@ src/tsl/        shared: config, split (data.py), keypoints, metrics, logits, res
 data/           versioned split metadata; local private inputs/outputs are ignored
 preprocess/     run once: MediaPipe extraction, upper-body crops, rest-pose trimming
 pipelines/      one folder per owner: model.py, dataset.py, train.py
-fusion/         final stage: A + C fusion and A -> C distillation (not started)
+fusion/         final stage: A -> C distillation (done), A + C fusion (not started)
 demo/           planned native Python webcam app (scaffold)
 web/            implemented browser demo; shows Pipeline C only
 configs/        one YAML per pipeline (starting values are [GUESS])
@@ -158,8 +160,8 @@ one by hand.
 ## Shared evaluation (proposal 3.4)
 
 See the [scoring guide](docs/scoring.md) for per-model top-1/top-5 scoring,
-logit exports, latency measurement and seed summaries. Fusion (A + C) and
-distillation (A into C) are not started yet.
+logit exports, latency measurement and seed summaries. Distillation (A into C)
+is in [fusion/README.md](fusion/README.md); fusion (A + C) is not started yet.
 
 Test scoring automatically requires a complete final report, including a
 matching validation report, benchmark and applicable preprocessing times.
