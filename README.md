@@ -80,7 +80,7 @@ command-line overrides. The scoring CLI does not call that loader.
 
 ## Web demo
 
-A browser page laid out like a sign-language lesson. Pick a word from the dataset on the left, and an example clip of that sign plays next to your webcam so you can copy it. Pipeline C predicts live from the webcam. The page shows top-1 / top-5, a history of recognised words, and MediaPipe time and model time in the status bar. The prediction does not depend on the chosen word. The camera view draws your skeleton (upper-body pose and both hands) from the server's MediaPipe landmarks, the same ones the models get, so it trails the video by about one round trip; untick "Skeleton" to hide it.
+A browser page laid out like a sign-language lesson. Pick a word from the dataset on the left, and an example clip of that sign plays next to your webcam so you can copy it. Pipeline C predicts live from the webcam. The page shows top-1 / top-5, and MediaPipe time and model time in the status bar. The prediction does not depend on the chosen word. The camera view draws your skeleton (upper-body pose and both hands) from the server's MediaPipe landmarks, the same ones the models get, so it trails the video by about one round trip; untick "Skeleton" to hide it.
 
 ```bash
 pip install -e ".[web]"
@@ -107,7 +107,7 @@ The first run downloads the MediaPipe model file to `TSL_MODEL_CACHE` (default `
   shared manifest before official evaluation. Logits always include their actual
   output gloss order so the scorer can align columns.
 
-**Predicts only while you sign** ([web/activity.py](web/activity.py)): signing starts when a hand's wrist rises above a line half a shoulder width below the shoulders for 3 frames in a row, and ends after 0.6 s with no raised hand. Between signs the page shows "Raise your hands to sign" and keeps the last result dimmed as "Last sign". When a sign ends, one final prediction covers the whole sign; it goes into History if the streak didn't already add a word. The threshold comes from TSL-ONE-S keypoints: the highest wrist is at shoulder level mid-sign (median) and about 0.5 to 0.7 shoulder widths lower at rest. Untick "Wait for signing" to predict all the time, as before. Without working MediaPipe the gate is off.
+**Predicts only while you sign** ([web/activity.py](web/activity.py)): signing starts when a hand's wrist rises above a line half a shoulder width below the shoulders for 3 frames in a row, and ends after 0.6 s with no raised hand. Between signs the page shows "Raise your hands to sign" and keeps the last result dimmed as "Last sign". When a sign ends, one final prediction covers the whole sign. The threshold comes from TSL-ONE-S keypoints: the highest wrist is at shoulder level mid-sign (median) and about 0.5 to 0.7 shoulder widths lower at rest. Untick "Wait for signing" to predict all the time, as before. Without working MediaPipe the gate is off.
 
 **How a clip is built:** the server keeps the last 2.5 s of webcam frames and runs MediaPipe Holistic on each frame once. Each model then gets `frames` samples spread evenly over that window:
 - keypoints: `(T, J, 4)`: `tsl.keypoints.prepare()` on every frame of the window, then resampled to `T`;

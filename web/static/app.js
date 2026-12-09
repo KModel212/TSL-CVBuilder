@@ -4,15 +4,13 @@
   const CAPTURE_FPS = 15;
   const CAPTURE_MAX_WIDTH = 480; // whole frame, aspect kept: MediaPipe needs the full upper body
   const JPEG_QUALITY = 0.75;
-  const HISTORY_MAX = 30;
   const STORAGE_KEY = "tsl-demo:model";
 
   const $ = (id) => document.getElementById(id);
   const el = {
     select: $("model-select"), start: $("start-btn"), video: $("video"), overlay: $("video-overlay"),
     canvas: $("capture"), top1Card: document.querySelector(".top1"), top1: $("top1-gloss"),
-    top1Prob: $("top1-prob"), topk: $("topk"), history: $("history"), clear: $("clear-btn"),
-    thr: $("thr"), thrOut: $("thr-out"), stable: $("stable"), stableOut: $("stable-out"),
+    top1Prob: $("top1-prob"), topk: $("topk"),
     conn: $("st-conn"), model: $("st-model"), fps: $("st-fps"),
     mp: $("st-mp"), lat: $("st-lat"), buf: $("st-buf"), msg: $("st-msg"),
     detPose: $("det-pose"), detLeft: $("det-left"), detRight: $("det-right"),
@@ -32,12 +30,9 @@
     captureTimer: null,
     inFlight: false,
     sentThisSecond: 0,
-    streak: { gloss: null, count: 0, committed: false },
     mediapipe: true,
     lang: localStorage.getItem("tsl-demo:lang") === "en" ? "en" : "th",
     thai: {},            // dataset gloss -> Thai name (display only; the model uses the gloss)
-    signing: false,      // server says the user is signing (web/activity.py)
-    signCommitted: false, // this sign already added a word to the history
     idle: false,         // waiting for the user to sign (prediction paused)
     landmarks: null,     // last "landmarks" message: {pose, left, right}, normalised, unmirrored
     skelTimer: null,
@@ -95,7 +90,6 @@
     if (!state.models.some((m) => m.id === id)) return;
     el.select.value = id;
     localStorage.setItem(STORAGE_KEY, id);
-    resetStreak();
     if (state.ws && state.ws.readyState === WebSocket.OPEN) {
       state.ws.send(JSON.stringify({ type: "set_model", id }));
     }
@@ -209,7 +203,6 @@
     el.start.textContent = "Start";
     el.start.classList.remove("running");
     setSignState(null);
-    state.signing = false;
     el.top1Card.classList.add("stale");
     clearSkeleton();
   }
@@ -326,7 +319,6 @@
     el.topk.innerHTML = "";
     el.buf.textContent = "—";
     el.lat.textContent = "—";
-    resetStreak();
   }
 
   function setDet(node, on) {
@@ -359,10 +351,6 @@
     if (msg.mediapipe_error) setMsg(msg.mediapipe_error, "err");
 
     const gated = msg.gated ?? true;
-    const signing = gated ? !!msg.signing : true;
-    if (signing && !state.signing) { resetStreak(); state.signCommitted = false; } // a new sign
-    state.signing = signing;
-
     if (!gated) setSignState("off");
     else if (msg.signing) setSignState("signing");
     else setSignState(msg.body === false ? "nobody" : "idle");
@@ -405,43 +393,6 @@
     el.lat.textContent = `${msg.model_ms.toFixed(0)} ms`;
     el.mp.textContent = msg.mediapipe_ms != null ? `${msg.mediapipe_ms.toFixed(0)} ms/frame` : "—";
     el.buf.textContent = `${msg.frames_buffered} frames / ${msg.window_s.toFixed(1)} s`;
-
-    updateHistory(best, msg.model_id);
-    // the last prediction of a sign sees the whole sign: use it if the streak never settled
-    if (msg.final && !state.signCommitted && best.prob >= parseFloat(el.thr.value)) {
-      addHistory(best.gloss, msg.model_id);
-    }
-  }
-
-  function resetStreak() {
-    state.streak = { gloss: null, count: 0, committed: false };
-  }
-
-  function updateHistory(best, modelId) {
-    const thr = parseFloat(el.thr.value);
-    const need = parseInt(el.stable.value, 10);
-    const s = state.streak;
-    if (best.prob < thr) { resetStreak(); return; }
-    if (best.gloss === s.gloss) s.count++;
-    else { s.gloss = best.gloss; s.count = 1; s.committed = false; }
-
-    if (!s.committed && s.count >= need) {
-      s.committed = true;
-      addHistory(best.gloss, modelId);
-    }
-  }
-
-  function addHistory(gloss, modelId) {
-    state.signCommitted = true;
-    const li = document.createElement("li");
-    const word = document.createElement("span");
-    setGlossText(word, gloss);
-    li.appendChild(word);
-    const tag = document.createElement("small");
-    tag.textContent = modelName(modelId);
-    li.appendChild(tag);
-    el.history.prepend(li);
-    while (el.history.children.length > HISTORY_MAX) el.history.lastChild.remove();
   }
 
   // ---------- lesson: word list + reference clip ----------
@@ -712,9 +663,6 @@
     localStorage.setItem("tsl-demo:skeleton", el.showSkel.checked ? "1" : "0");
     drawSkeleton();
   });
-  el.clear.addEventListener("click", () => { el.history.innerHTML = ""; resetStreak(); });
-  el.thr.addEventListener("input", () => (el.thrOut.textContent = parseFloat(el.thr.value).toFixed(2)));
-  el.stable.addEventListener("input", () => (el.stableOut.textContent = el.stable.value));
 
   document.addEventListener("keydown", (e) => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
