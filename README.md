@@ -90,7 +90,7 @@ brew install ffmpeg                # or apt install ffmpeg: needed to play the e
 uvicorn web.app:app --reload       # open http://localhost:8000, pick a word, press Start
 ```
 
-The Model dropdown at the top (or keys `1` / `2`) switches between C and CKD without restarting the server; with only one entry in `web/models.json` it is hidden.
+The page opens on CKD (`"default": true` in `web/models.json`) unless you picked a model before, which the page remembers. The Model dropdown at the top (or keys `1` / `2`) switches between C and CKD without restarting the server; with only one entry in `web/models.json` it is hidden.
 `←` / `→` change the word, `R` replays the example and `/` focuses the word search. Words are grouped by category (the topic code in the video ID, e.g. `25` = sports in `01_25_0918`), in the dataset's own order within each category; the dropdown under the search box shows one category. The ไทย / EN button (or `L`) switches word names between Thai and English, in the list and the prediction panel. Thai names are display-only, from [web/glosses_th.json](web/glosses_th.json); the model, labels and logits keep the dataset's English glosses. The example can be slowed to 0.5× or 0.75× and is mirrored by default, so the signer's hands are on the same side as your mirrored camera image.
 
 **Example clips** ([web/reference.py](web/reference.py)):

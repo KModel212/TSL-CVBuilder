@@ -5,8 +5,7 @@
     "input": "keypoints",
     "config": "configs/c_light.yaml",
     "backend": "c_light",
-    "checkpoint": "$TSL_DATA_ROOT/checkpoints/c_light_v2/best.onnx",
-    "default": true
+    "checkpoint": "$TSL_DATA_ROOT/checkpoints/c_light_v2/best.onnx"
   },
   {
     "id": "ckd",
@@ -14,6 +13,7 @@
     "input": "keypoints",
     "config": "configs/c_light.yaml",
     "backend": "c_light",
-    "checkpoint": "models/ckd/ckd_a70_t2_seed0.onnx"
+    "checkpoint": "models/ckd/ckd_a70_t2_seed0.onnx",
+    "default": true
   }
 ]
