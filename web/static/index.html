@@ -57,12 +57,18 @@
           <figure class="pane">
             <figcaption>
               <span>You</span>
-              <label class="toggle" title="Only predict while your hands are raised; off = predict all the time">
-                <input id="gate" type="checkbox" checked> Wait for signing
-              </label>
+              <span class="cap-toggles">
+                <label class="toggle" title="Only predict while your hands are raised; off = predict all the time">
+                  <input id="gate" type="checkbox" checked> Wait for signing
+                </label>
+                <label class="toggle" title="Draw the MediaPipe landmarks the models see over your camera">
+                  <input id="show-skel" type="checkbox" checked> Skeleton
+                </label>
+              </span>
             </figcaption>
             <div class="video-wrap">
               <video id="video" class="mirrored" autoplay playsinline muted></video>
+              <canvas id="skeleton" class="skeleton mirrored"></canvas>
               <div id="sign-state" class="sign-state" hidden></div>
               <div id="video-overlay" class="video-overlay">Press Start to open the camera</div>
             </div>

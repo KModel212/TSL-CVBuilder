@@ -1,6 +1,7 @@
 """The web demo must agree with training: labels and keypoint preparation (synthetic data)."""
 
 import asyncio
+import json
 import shutil
 import subprocess
 from types import SimpleNamespace
@@ -15,6 +16,7 @@ from fastapi import HTTPException
 from tsl import data, keypoints
 from tsl import mediapipe_holistic as mph
 from web import app, reference
+from web import keypoints as web_kp
 
 
 def test_labels_follow_training_class_order():
@@ -30,6 +32,27 @@ def test_keypoint_clip_is_prepared_like_training(model_id):
     records = [app.FrameRecord(i / 15, rgb, frame) for i, frame in enumerate(raw)]
     expected = keypoints.resample(keypoints.prepare(raw, 480, 360, spec.joints), spec.frames)
     np.testing.assert_array_equal(app.build_clip(records, spec), expected)
+
+
+def test_skeleton_is_compact_json():
+    kp = np.zeros((mph.N_POINTS, 4), np.float32)
+    kp[mph.POSE, :2] = 0.5
+    kp[mph.POSE, 3] = 0.9
+    kp[11, 3] = 0.1  # left shoulder not visible
+    kp[mph.RIGHT_HAND, :2] = 0.25
+    kp[mph.RIGHT_HAND, 3] = 1.0
+    out = web_kp.skeleton(kp)
+    assert len(out["pose"]) == web_kp.N_SKELETON_POSE
+    assert out["pose"][11] is None and out["pose"][12] == [0.5, 0.5]
+    assert out["left"] is None
+    assert out["right"] == [[0.25, 0.25]] * mph.N_HAND
+    json.dumps(out)
+
+
+def test_page_busts_the_cache_of_its_assets():
+    html = app.index().body.decode()
+    for name in app.ASSETS:
+        assert f'"/static/{name}?v=' in html
 
 
 def test_rgb_clip_shape():

@@ -80,7 +80,7 @@ command-line overrides. The scoring CLI does not call that loader.
 
 ## Web demo
 
-A browser page laid out like a sign-language lesson. Pick a word from the dataset on the left, and an example clip of that sign plays next to your webcam so you can copy it. Pipelines A / B / C predict live from the webcam as before. The page shows top-1 / top-5, a history of recognised words, and MediaPipe time and model time per model, separately. The prediction does not depend on the chosen word.
+A browser page laid out like a sign-language lesson. Pick a word from the dataset on the left, and an example clip of that sign plays next to your webcam so you can copy it. Pipelines A / B / C predict live from the webcam as before. The page shows top-1 / top-5, a history of recognised words, and MediaPipe time and model time per model, separately. The prediction does not depend on the chosen word. The camera view draws your skeleton (upper-body pose and both hands) from the server's MediaPipe landmarks, the same ones the models get, so it trails the video by about one round trip; untick "Skeleton" to hide it.
 
 ```bash
 pip install -e ".[web]"

@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 
@@ -47,9 +47,27 @@ app = FastAPI(title="TSL Live Demo")
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
+@app.middleware("http")
+async def revalidate_page(request: Request, call_next):
+    """The page and its JS/CSS must be checked on every load, or a browser keeps running an
+    old app.js after an update (the ETag makes an unchanged file a cheap 304)."""
+    response = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith("/static/"):
+        response.headers.setdefault("Cache-Control", "no-cache")
+    return response
+
+
+ASSETS = ("app.js", "style.css")
+
+
 @app.get("/")
-def index() -> FileResponse:
-    return FileResponse(STATIC_DIR / "index.html")
+def index() -> HTMLResponse:
+    """index.html with ?v=<mtime> on its JS/CSS, so a browser can't keep an old cached copy."""
+    html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+    for name in ASSETS:
+        version = (STATIC_DIR / name).stat().st_mtime_ns
+        html = html.replace(f'"/static/{name}"', f'"/static/{name}?v={version}"')
+    return HTMLResponse(html)
 
 
 @app.get("/api/labels")
@@ -208,6 +226,9 @@ async def ws_predict(ws: WebSocket) -> None:
             buffer.append(record)
             while buffer and record.t - buffer[0].t > WINDOW_SECONDS:
                 buffer.popleft()
+            if MEDIAPIPE and extractor_error is None:
+                # every frame, so the page can draw the skeleton the models see over the webcam
+                await ws.send_json({"type": "landmarks", **kp.skeleton(record.keypoints)})
             since_last += 1
             since_status += 1
 

@@ -17,8 +17,10 @@
     mp: $("st-mp"), lat: $("st-lat"), buf: $("st-buf"), msg: $("st-msg"),
     detPose: $("det-pose"), detLeft: $("det-left"), detRight: $("det-right"),
     signState: $("sign-state"), gate: $("gate"), top1Label: $("top1-label"),
+    skel: $("skeleton"), showSkel: $("show-skel"),
   };
   const ctx = el.canvas.getContext("2d");
+  const skelCtx = el.skel.getContext("2d");
 
   const state = {
     models: [],
@@ -38,6 +40,8 @@
     signing: false,      // server says the user is signing (web/activity.py)
     signCommitted: false, // this sign already added a word to the history
     idle: false,         // waiting for the user to sign (prediction paused)
+    landmarks: null,     // last "landmarks" message: {pose, left, right}, normalised, unmirrored
+    skelTimer: null,
   };
 
   // ---------- helpers ----------
@@ -153,6 +157,13 @@
           el.model.textContent = modelName(msg.model_id);
         }
         break;
+      case "landmarks":
+        state.landmarks = msg;
+        drawSkeleton();
+        // no fresh landmarks for a while (slow link, reconnect): don't leave old bones on screen
+        clearTimeout(state.skelTimer);
+        state.skelTimer = setTimeout(clearSkeleton, SKELETON_STALE_MS);
+        break;
       case "activity":
         renderActivity(msg);
         break;
@@ -201,6 +212,7 @@
     setSignState(null);
     state.signing = false;
     el.top1Card.classList.add("stale");
+    clearSkeleton();
   }
 
   function captureFrame() {
@@ -232,6 +244,80 @@
     el.fps.textContent = state.sentThisSecond;
     state.sentThisSecond = 0;
   }, 1000);
+
+  // ---------- skeleton overlay ----------
+  // Landmarks come from the server's MediaPipe (the same ones the models get), so they lag the
+  // video by about one round trip. The canvas is mirrored with CSS, like the <video>.
+  const SKELETON_STALE_MS = 500;
+  // no face (eyes, mouth): only the body; dots are drawn only for joints used here
+  const POSE_EDGES = [
+    [11, 12], [11, 13], [13, 15], [12, 14], [14, 16],  // shoulders, arms
+    [11, 23], [12, 24], [23, 24],                      // torso
+  ];
+  const HAND_EDGES = [
+    [0, 1], [1, 2], [2, 3], [3, 4],        // thumb
+    [0, 5], [5, 6], [6, 7], [7, 8],        // index
+    [9, 10], [10, 11], [11, 12],           // middle
+    [13, 14], [14, 15], [15, 16],          // ring
+    [0, 17], [17, 18], [18, 19], [19, 20], // little
+    [5, 9], [9, 13], [13, 17],             // palm
+  ];
+  const SKELETON_STYLE = {
+    pose: { color: "rgba(230, 232, 238, 0.85)", line: 3, dot: 3.5 },
+    left: { color: "#3ccf8e", line: 2, dot: 2.5 },   // signer's own left hand
+    right: { color: "#4f8cff", line: 2, dot: 2.5 },
+  };
+
+  function clearSkeleton() {
+    clearTimeout(state.skelTimer);
+    state.landmarks = null;
+    skelCtx.clearRect(0, 0, el.skel.width, el.skel.height);
+  }
+
+  function drawSkeleton() {
+    const c = el.skel;
+    const dpr = window.devicePixelRatio || 1;
+    const cw = c.clientWidth, ch = c.clientHeight;
+    if (c.width !== Math.round(cw * dpr) || c.height !== Math.round(ch * dpr)) {
+      c.width = Math.round(cw * dpr);
+      c.height = Math.round(ch * dpr);
+    }
+    skelCtx.setTransform(1, 0, 0, 1, 0, 0);
+    skelCtx.clearRect(0, 0, c.width, c.height);
+    const lm = state.landmarks;
+    const vw = el.video.videoWidth, vh = el.video.videoHeight;
+    if (!lm || !state.running || !el.showSkel.checked || !vw || !vh) return;
+
+    // same mapping as the video's object-fit: cover
+    const s = Math.max(cw / vw, ch / vh);
+    const ox = (cw - vw * s) / 2, oy = (ch - vh * s) / 2;
+    const at = (p) => [ox + p[0] * vw * s, oy + p[1] * vh * s];
+    skelCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    skelCtx.lineCap = "round";
+
+    const part = (points, edges, style) => {
+      if (!points) return;
+      skelCtx.strokeStyle = skelCtx.fillStyle = style.color;
+      skelCtx.lineWidth = style.line;
+      skelCtx.beginPath();
+      for (const [a, b] of edges) {
+        if (!points[a] || !points[b]) continue;
+        skelCtx.moveTo(...at(points[a]));
+        skelCtx.lineTo(...at(points[b]));
+      }
+      skelCtx.stroke();
+      for (const i of new Set(edges.flat())) {
+        if (!points[i]) continue;
+        const [x, y] = at(points[i]);
+        skelCtx.beginPath();
+        skelCtx.arc(x, y, style.dot, 0, 2 * Math.PI);
+        skelCtx.fill();
+      }
+    };
+    part(lm.pose, POSE_EDGES, SKELETON_STYLE.pose);
+    part(lm.left, HAND_EDGES, SKELETON_STYLE.left);
+    part(lm.right, HAND_EDGES, SKELETON_STYLE.right);
+  }
 
   // ---------- rendering ----------
   function clearPrediction() {
@@ -648,6 +734,11 @@
     if (state.ws && state.ws.readyState === WebSocket.OPEN) {
       state.ws.send(JSON.stringify({ type: "set_gate", on: el.gate.checked }));
     }
+  });
+  el.showSkel.checked = localStorage.getItem("tsl-demo:skeleton") !== "0";
+  el.showSkel.addEventListener("change", () => {
+    localStorage.setItem("tsl-demo:skeleton", el.showSkel.checked ? "1" : "0");
+    drawSkeleton();
   });
   el.clear.addEventListener("click", () => { el.history.innerHTML = ""; resetStreak(); });
   el.thr.addEventListener("input", () => (el.thrOut.textContent = parseFloat(el.thr.value).toFixed(2)));

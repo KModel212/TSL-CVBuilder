@@ -109,10 +109,12 @@ select {
 .examples { align-items: center; }
 .example-label { padding: 0 6px; color: var(--text); font-variant-numeric: tabular-nums; }
 .toggle { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.cap-toggles { display: inline-flex; gap: 12px; }
 
 .video-wrap { position: relative; background: #000; border-radius: 10px; overflow: hidden; aspect-ratio: 4 / 3; }
 video { width: 100%; height: 100%; object-fit: cover; display: block; }
-video.mirrored { transform: scaleX(-1); }
+video.mirrored, canvas.mirrored { transform: scaleX(-1); }
+.skeleton { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .video-overlay {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   color: var(--muted); font-size: 16px; background: rgba(0, 0, 0, .55); text-align: center; padding: 20px;

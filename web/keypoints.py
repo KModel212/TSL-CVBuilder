@@ -62,6 +62,29 @@ def detected(kp: np.ndarray, min_conf: float = 0.5) -> dict[str, bool]:
     }
 
 
+N_SKELETON_POSE = 25  # pose points 0-24: face, arms and torso down to the hips
+
+
+def skeleton(kp: np.ndarray, min_conf: float = 0.5) -> dict[str, list | None]:
+    """Compact, JSON-ready landmarks of one frame (553, 4) for drawing over the webcam.
+
+    Normalised [x, y] in the unmirrored frame (left = the signer's own left hand). Pose points
+    below min_conf are None; a hand that was not found is None. The face mesh is left out.
+    """
+
+    def xy(points: np.ndarray) -> list[list[float]]:
+        return [[round(float(x), 4), round(float(y), 4)] for x, y in points[:, :2]]
+
+    pose = kp[mph.POSE][:N_SKELETON_POSE]
+    out: dict[str, list | None] = {
+        "pose": [p if c >= min_conf else None for p, c in zip(xy(pose), pose[:, 3])]
+    }
+    for name, part in (("left", mph.LEFT_HAND), ("right", mph.RIGHT_HAND)):
+        hand = kp[part]
+        out[name] = xy(hand) if hand[:, 3].max() > 0 else None
+    return out
+
+
 def upper_body_box(
     kps: np.ndarray, width: int, height: int, min_conf: float = 0.5
 ) -> tuple[int, int, int, int] | None:
