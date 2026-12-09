@@ -1,7 +1,7 @@
 # TSL-CVBuilder
 
 Thai isolated sign recognition on TSL-ONE-S raw video. Three pipelines, one shared split and scoring.
-The original plan is [docs/proposal.docx](docs/proposal.docx). Current ownership,
+The team report is [docs/proposal.md](docs/proposal.md) (also as [Word](docs/proposal.docx)). Current ownership,
 implementation status and agreed workflow are documented below.
 
 | Pipeline | Folder | Owner |
@@ -19,9 +19,10 @@ owner token, for example `--owner KModel212` or `--owner Denchanon`.
 - [Scoring guide](docs/scoring.md): current scoring rules, commands, final-report
   requirements, automatic logging and validation provenance locking.
 - [Data checks](docs/data_check.md): inventory mismatches and split confirmation.
-- [Original proposal](docs/proposal.docx): planning reference. Later agreed
-  clarifications are recorded in the Markdown guides rather than rewriting the
-  original document.
+- [Team report](docs/proposal.md) (Word copy: [proposal.docx](docs/proposal.docx)):
+  the 7 Dec proposal, rewritten on 9 Dec as the final report with the same
+  section numbers: what was done, results log and member findings. Keep the two
+  files in sync. The detailed rules stay in the guides above.
 
 Shared scoring is implemented in `src/tsl/{data,logits,metrics,results}.py`.
 MediaPipe extraction, shared keypoint preparation, environment/data paths, YAML
@@ -40,7 +41,9 @@ marked TODO. Launcher notebooks are setup templates for the training entry point
 The final stage distils Pipeline A (teacher) into Pipeline C (student): the
 distilled student `CKD` reaches 85.43% ± 0.91 test top-1 against C's 83.47%, at
 the same size and speed ([fusion/README.md](fusion/README.md)). Fusing A + C is
-not started.
+not started. The final weights of A (PyTorch, 4 streams × 3 seeds) and CKD (ONNX,
+3 seeds) are published in `models/`; see [models/a_stgcn/README.md](models/a_stgcn/README.md)
+and [models/ckd/README.md](models/ckd/README.md).
 
 ## Layout
 
@@ -50,19 +53,20 @@ data/           versioned split metadata; local private inputs/outputs are ignor
 preprocess/     run once: MediaPipe extraction, upper-body crops, rest-pose trimming
 pipelines/      one folder per owner: model.py, dataset.py, train.py
 fusion/         final stage: A -> C distillation (done), A + C fusion (not started)
+models/         published final weights: a_stgcn/ (A, best.pt), ckd/ (CKD, ONNX)
 demo/           planned native Python webcam app (scaffold)
 web/            implemented browser demo; C or CKD, picked in the page
 configs/        one YAML per pipeline (starting values are [GUESS])
 notebooks/      Colab / Kaggle launchers (clone, install, set data root, run train)
 results/        runs.csv: one row per kept run
-docs/           proposal, data check notes and scoring guide
+docs/           team report (proposal.md / .docx), data check notes and scoring guide
 ```
 
 ## Setup
 
 ```bash
 pip install -e ".[skeleton,dev]"   # A / C
-pip install -e ".[rgb]"            # B
+pip install -e ".[rgb]"            # B (cancelled; kept as a record)
 pip install -e ".[demo]"           # live-demo dependencies
 pip install -e ".[preprocess]"     # implemented MediaPipe extraction
 pip install -e ".[web]"            # implemented browser demo
@@ -71,8 +75,8 @@ cp .env.example .env               # set TSL_DATA_ROOT
 
 Python >= 3.10. The launchers in `notebooks/` provide Colab/Kaggle setup templates.
 Pipeline A trains with `python -m pipelines.a_stgcn.train` and Pipeline C with
-`python -m pipelines.c_light.train`; B's training command becomes usable after
-its TODO implementation is completed. Copy `.env.example` to `.env` on Windows using your editor or
+`python -m pipelines.c_light.train`; the distilled student uses
+`python -m fusion.distill`. Pipeline B is cancelled. Copy `.env.example` to `.env` on Windows using your editor or
 `Copy-Item .env.example .env`.
 
 The current scoring CLI uses explicit paths and does not load `.env` or expand

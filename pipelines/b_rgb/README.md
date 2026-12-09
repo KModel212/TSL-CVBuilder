@@ -41,11 +41,11 @@ from this readout.
 
 ### Current direction
 
-RGB validation accuracy remains unsatisfactory for the project's intended use.
-The team is considering discontinuing further RGB development and excluding
-Pipeline B from a future ensemble. This is a pending decision, not a confirmed
-removal. Keep the recorded experiments as baselines. No ensemble comparison has
-established whether RGB helps or hurts; fusion and distillation remain deferred.
+Pipeline B was cancelled on 2026-12-09 because RGB validation accuracy was too
+low for the project's intended use. It is excluded from the final stage, which
+now distils A into C (done, see [fusion/README.md](../../fusion/README.md)) and
+may fuse A + C. No test inference was run for B. The code and the recorded
+experiments stay as a record; do not extend them.
 The separate VideoMAE v2 candidate has no verified measured accuracy gains yet.
 
 Run commands from the repository root. Install `pip install -e ".[rgb,dev]"`.
@@ -110,9 +110,8 @@ This baseline does **not** use keypoints, upper-body crops or rest-pose trimming
 There is no MediaPipe extraction to time. Resize/padding and decode are outside
 model-only latency. A final report records explicit N/A reasons for keypoint
 extraction and cropping; it does not claim zero end-to-end preprocessing time.
-The existing web registry remains mock-only. Its upper-body crops differ from
-this baseline, so do not register this checkpoint as a working web model until
-the web path supports the same full-frame preprocessing.
+The web demo now offers only the keypoint models C and CKD. Its upper-body crops differ from this
+baseline, so this checkpoint was never registered as a web model.
 
 ## Validation, benchmark and final test
 

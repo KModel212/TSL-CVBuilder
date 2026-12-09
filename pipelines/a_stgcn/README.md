@@ -6,6 +6,8 @@ An ST-GCN with a learnable adjacency on the shared MediaPipe keypoints
 (`upper68` by default). One model is trained per stream (joint, bone, joint motion,
 bone motion) and seed. The scored model is the stream ensemble: the streams' softmax
 scores averaged with weights chosen on validation.
+The scored weights (3 seeds) are published in
+[models/a_stgcn/](../../models/a_stgcn/README.md).
 
 | File | What it does |
 |---|---|

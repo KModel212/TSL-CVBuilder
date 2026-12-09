@@ -47,7 +47,7 @@ All on a MacBook Air 13-inch 2024 (M3, 8 GB), CPU only.
 - Every swept config ran in 0.2–1.3 ms per clip in ONNX Runtime, far under the 10 ms target. Model size never decided anything.
 - MediaPipe costs about 6,000 times the model. On one process that is about 23 frames per second, so the live demo is limited by MediaPipe.
 - Development timings vary up to 2× between runs of the same model, so differences under about 0.3 ms mean nothing.
-- The demo laptop is not chosen yet. These times must be measured again on that machine.
+- The demo laptop is this MacBook Air M3 (8 GB), so these times apply to the demo.
 
 ## Results
 
@@ -66,6 +66,5 @@ Test is reported only for the final model. Single-seed rows are one seed. Rows o
 
 ## Next steps
 
-- Choose the demo laptop. Then run `benchmark.py` and `time_mediapipe.py` again on it.
 - Measure the delay from a sign to its prediction in the live demo, and test with new people.
-- Distillation: train `c_light_v2` as the student on the A+B teacher's probabilities once the teacher exists (`distill.teacher` in the config).
+- Distillation is done: `c_light_v2` trained as the student of Pipeline A (CKD) reaches 85.43% ± 0.91 test top-1. See [fusion/README.md](../../fusion/README.md).

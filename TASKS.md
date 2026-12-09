@@ -102,4 +102,5 @@ Rest pose and segmenter are in the web demo, [web/activity.py](web/activity.py):
 | ⬜ | Fuse A + C | NoHaxJustTuL | 6 |
 | ✅ | Teacher probabilities (Pipeline A) | NoHaxJustTuL | 6 |
 | ✅ | Distilled student (C) | NoHaxJustTuL | 6 |
-| ⬜ | Results table and findings | Everyone | 6 |
+| ✅ | Publish final weights (A, CKD) | NoHaxJustTuL | 6 |
+| ✅ | Results table and findings | Everyone | 6 |
