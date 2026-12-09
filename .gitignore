@@ -16,8 +16,9 @@ logits/
 *.pt
 *.pth
 *.onnx
-# Published final weights (ONNX only, local paths stripped): models/<name>/README.md
+# Published final weights (no local paths): models/<name>/README.md
 !/models/**/*.onnx
+!/models/a_stgcn/**/best.pt
 
 # Env / secrets
 .env
