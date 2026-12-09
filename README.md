@@ -31,9 +31,14 @@ Pipeline A (ST-GCN) is implemented end to end; see
 [pipelines/a_stgcn/README.md](pipelines/a_stgcn/README.md). Pipeline C (light
 keypoint model) is implemented end to end; see
 [pipelines/c_light/README.md](pipelines/c_light/README.md). In the browser demo
-Pipeline C runs its trained checkpoint; A and B are still mocks. Pipeline B,
-crop/trim jobs and the native Python webcam demo remain scaffolds where marked
-TODO. Launcher notebooks are setup templates for the training entry points.
+Pipeline C runs its trained checkpoint; A and B are still mocks. Crop/trim jobs and the native Python webcam demo remain scaffolds where marked
+TODO. Pipeline B has completed a Colab RGB baseline experiment: R3D-18 achieved
+**64.96% validation Top-1** and **89.74% Top-5** (468 clips, seed 0,
+25 epochs; best checkpoint at epoch 23). Its accuracy is below the intended
+target, and inclusion in a future ensemble remains undecided. See the
+[Pipeline B experiment results](pipelines/b_rgb/README.md#rgb-baseline-experiment--9-december-2026).
+These are validation results; no test result or ensemble gain is claimed.
+Launcher notebooks on this branch remain setup templates for the training entry points.
 Fusion and distillation are deferred.
 
 ## Layout
