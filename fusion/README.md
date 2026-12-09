@@ -14,7 +14,7 @@ Ran by NoHaxJustTuL on 2026-12-09 on an Apple M5 MacBook (16 GB). Scoring tokens
 | C c_light_v2 (no teacher) | 81.84 ± 1.05 | 83.47 ± 0.69 | 95.99 ± 0.35 | 0.40 (M3 CPU) | 240,376 |
 | **CKD (C + A teacher, alpha 0.7, T 2)** | **83.12 ± 0.30** | **85.43 ± 0.91** | **97.76 ± 0.23** | **0.43 (M5 CPU)** | 240,376 |
 
-All rows use the shared manifest and are logged in `results/runs.csv`. The C baseline was trained on a MacBook Air M3, and CKD on the M5, with the same code and seeds. Test inference ran once per CKD seed. The signer caveat from the README applies: the split is signer-disjoint per sign, not globally.
+The published ONNX weights are in [models/ckd/](../models/ckd/README.md). All rows use the shared manifest and are logged in `results/runs.csv`. The C baseline was trained on a MacBook Air M3, and CKD on the M5, with the same code and seeds. Test inference ran once per CKD seed. The signer caveat from the README applies: the split is signer-disjoint per sign, not globally.
 
 ## How it works
 

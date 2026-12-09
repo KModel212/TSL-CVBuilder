@@ -10,12 +10,16 @@ Score each pipeline's model independently using the existing shared modules:
 | `src/tsl/results.py` | Save reports, update the shared runs CSV and summarize seeds |
 
 This is the current implementation guide for proposal section 3.4 and the later
-agreed clarifications. The Word proposal remains the original planning reference.
-Current GitHub owners are listed in [README](../README.md): @KModel212 owns
-Pipeline B (Member 2) and @Denchanon owns Pipeline C (Member 3). Use `KModel212`
-and `Denchanon` without `@` as their respective scoring owner tokens.
+agreed clarifications. The team report ([proposal.md](proposal.md), Word copy
+[proposal.docx](proposal.docx)) summarizes the plan and final results.
+Current GitHub owners are listed in [README](../README.md): @NoHaxJustTuL owns
+Pipeline A (Member 1), @KModel212 owns Pipeline B (Member 2; cancelled on
+2026-12-09) and @Denchanon owns Pipeline C (Member 3). Use `NoHaxJustTuL`,
+`KModel212` and `Denchanon` without `@` as their scoring owner tokens. The
+distilled student is scored as pipeline `CKD` with owner `NoHaxJustTuL`.
 
-Fusion and distillation are deferred. Every pipeline uses the same
+Distillation of A into C is done ([fusion/README.md](../fusion/README.md));
+fusing A + C is not started. Every pipeline uses the same
 **`data/manifests/evaluation-confirmed.json`** for split membership, class indices
 and clip order: 3,327 train / 468 validation / 357 test. It is generated from
 `data/tsl_one_s_dataset.json`, the versioned source metadata. Filename prefixes
@@ -367,8 +371,7 @@ calls `log_run`, including safe retry behavior for transient CSV failures.
 | `docs/data_check.md` | Record the four missing and four unlisted files and the user's split confirmation. |
 | `docs/scoring.md` | Keep usage instructions and this implementation reference in English. |
 
-The current addition evaluates individual models. Pipeline training/model
-implementations remain owned by each pipeline; fusion and distillation are
-deferred. The latest main also includes MediaPipe extraction, shared keypoint
-preparation and a mock-model web demo. Upstream tests are preserved; no separate
+This table records the change that first added shared scoring; it is kept as
+history. At that time fusion and distillation were deferred and the web demo
+used mock models. Current status is in the [README](../README.md). Upstream tests are preserved; no separate
 evaluation package, adapter directory or scoring test suite is introduced.
