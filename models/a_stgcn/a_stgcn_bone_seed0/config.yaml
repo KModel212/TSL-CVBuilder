@@ -1,0 +1,49 @@
+run_name: a_stgcn
+keypoints: mediapipe
+joints: upper68
+streams:
+- joint
+- bone
+- joint_motion
+- bone_motion
+seeds:
+- 0
+- 1
+- 2
+frames: 32
+channels:
+- 64
+- 64
+- 128
+- 128
+- 256
+- 256
+temporal_kernel: 9
+optimizer:
+  name: adamw
+  lr: 0.001
+  weight_decay: 0.05
+schedule: one_cycle
+epochs: 80
+batch_size: 64
+dropout: 0.3
+block_dropout: 0.0
+label_smoothing: 0.1
+mixup_prob: 0.5
+mixup_alpha: 0.2
+augment:
+  temporal_crop:
+  - 0.8
+  - 1.0
+  rotate_deg: 15.0
+  scale:
+  - 0.85
+  - 1.15
+  shear: 0.15
+  hand_dropout: 0.1
+  hflip_prob: 0.0
+num_workers: 0
+device: null
+ensemble_step: 0.1
+stream: bone
+seed: 0
