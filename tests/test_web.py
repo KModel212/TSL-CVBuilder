@@ -1,13 +1,20 @@
 """The web demo must agree with training: labels and keypoint preparation (synthetic data)."""
 
+import asyncio
+import shutil
+import subprocess
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
 pytest.importorskip("fastapi")
 
+from fastapi import HTTPException
+
 from tsl import data, keypoints
 from tsl import mediapipe_holistic as mph
-from web import app
+from web import app, reference
 
 
 def test_labels_follow_training_class_order():
@@ -30,3 +37,111 @@ def test_rgb_clip_shape():
     frame = app.FrameRecord(0.0, np.zeros((360, 480, 3), np.uint8),
                             np.zeros((mph.N_POINTS, 4), np.float32))
     assert app.build_clip([frame] * 5, spec).shape == (spec.frames, spec.size, spec.size, 3)
+
+
+# ---------- tutor: word list and reference clips (synthetic videos, no dataset files) ----------
+
+@pytest.fixture
+def clips_dir(tmp_path, monkeypatch):
+    """Fake video folder holding one empty file per train/val/test clip; empty cache dir."""
+    videos = tmp_path / "videos"
+    videos.mkdir()
+    for split in data.SPLITS:
+        for clip in data.load_split(split):
+            (videos / f"{clip.video_id}.mp4").touch()
+    monkeypatch.setenv(reference.VIDEOS_ENV, str(videos))
+    monkeypatch.setenv(mph.MODEL_CACHE_ENV, str(tmp_path / "cache"))
+    reference.vocabulary.cache_clear()
+    reference.allowed_ids.cache_clear()
+    yield videos
+    reference.vocabulary.cache_clear()
+    reference.allowed_ids.cache_clear()
+
+
+def _get(video_id, host="127.0.0.1"):
+    request = SimpleNamespace(client=SimpleNamespace(host=host))
+    return asyncio.run(app.get_reference(video_id, request))
+
+
+def _status(video_id, host="127.0.0.1"):
+    with pytest.raises(HTTPException) as err:
+        _get(video_id, host)
+    return err.value.status_code
+
+
+def test_vocab_lists_every_class_with_train_clips_only(clips_dir):
+    words = app.get_vocab()["words"]
+    assert [w["gloss"] for w in words] == app.labels
+    train = {c.video_id: c.gloss for c in data.load_split("train")}
+    for w in words:
+        assert w["clips"] and w["total"] == len(w["clips"])
+        assert all(train[v] == w["gloss"] for v in w["clips"])
+
+
+def test_vocab_skips_missing_videos(clips_dir):
+    first = data.load_split("train")[0]
+    (clips_dir / f"{first.video_id}.mp4").unlink()
+    word = next(w for w in reference.vocabulary() if w["gloss"] == first.gloss)
+    assert first.video_id not in word["clips"]
+    assert word["total"] == len(word["clips"]) + 1
+
+
+@pytest.mark.parametrize("split", ["val", "test"])
+def test_reference_never_serves_val_or_test(clips_dir, split):
+    assert _status(data.load_split(split)[0].video_id) == 404
+
+
+@pytest.mark.parametrize("video_id", ["nope", "../.env", "..%2F.env"])
+def test_reference_rejects_unknown_ids(clips_dir, video_id):
+    assert _status(video_id) == 404
+
+
+def test_reference_only_for_localhost(clips_dir, monkeypatch):
+    video_id = data.load_split("train")[0].video_id
+    monkeypatch.delenv(app.SHARE_CLIPS_ENV, raising=False)
+    assert _status(video_id, host="192.168.1.20") == 403
+
+
+def test_reference_without_ffmpeg(clips_dir, monkeypatch):
+    monkeypatch.setattr(reference, "ffmpeg_path", lambda: None)
+    assert _status(data.load_split("train")[0].video_id) == 503
+
+
+@pytest.mark.skipif(not (shutil.which("ffmpeg") and shutil.which("ffprobe")), reason="needs ffmpeg")
+def test_reference_transcodes_to_h264_once(clips_dir):
+    video_id = data.load_split("train")[0].video_id
+    src = clips_dir / f"{video_id}.mp4"
+    subprocess.run(  # synthetic MPEG-4 Part 2 clip, like the dataset's codec
+        ["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+         "testsrc=duration=0.5:size=64x72:rate=10", "-c:v", "mpeg4", str(src)],
+        check=True,
+    )
+    path = _get(video_id).path
+    codec = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+         "stream=codec_name", "-of", "csv=p=0", str(path)],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    assert codec == "h264"
+    mtime = path.stat().st_mtime_ns
+    assert _get(video_id).path == path and path.stat().st_mtime_ns == mtime  # cached
+
+
+def test_every_class_has_a_thai_name():
+    th = reference.thai_names()
+    assert set(th) == set(app.labels)
+    assert all(name.strip() for name in th.values())
+    assert len(set(th.values())) == len(th)  # no two words share a Thai name
+
+
+def test_vocab_carries_thai_names(clips_dir):
+    th = reference.thai_names()
+    assert all(w["th"] == th[w["gloss"]] for w in reference.vocabulary())
+
+
+def test_every_word_has_a_known_category(clips_dir):
+    known = {c["id"] for c in reference.categories()}
+    words = reference.vocabulary()
+    assert all(w["category"] in known for w in words)
+    assert {w["category"] for w in words} == known  # no empty category in the menu
+    assert all(w["order"] == data.gloss_id(w["clips"][0]) for w in words)

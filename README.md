@@ -28,10 +28,12 @@ MediaPipe extraction, shared keypoint preparation, environment/data paths, YAML
 config loading, the shared training helpers (`src/tsl/training.py`: seeding,
 `last.pt` resume, `best.pt` on validation) and the browser demo are implemented.
 Pipeline A (ST-GCN) is implemented end to end; see
-[pipelines/a_stgcn/README.md](pipelines/a_stgcn/README.md). Registered browser
-models are still mocks; pipelines B and C, crop/trim jobs and the native Python
-webcam demo remain scaffolds where marked TODO. Launcher notebooks are setup
-templates for the training entry points.
+[pipelines/a_stgcn/README.md](pipelines/a_stgcn/README.md). Pipeline C (light
+keypoint model) is implemented end to end; see
+[pipelines/c_light/README.md](pipelines/c_light/README.md). In the browser demo
+Pipeline C runs its trained checkpoint; A and B are still mocks. Pipeline B,
+crop/trim jobs and the native Python webcam demo remain scaffolds where marked
+TODO. Launcher notebooks are setup templates for the training entry points.
 Fusion and distillation are deferred.
 
 ## Layout
@@ -43,7 +45,7 @@ preprocess/     run once: MediaPipe extraction, upper-body crops, rest-pose trim
 pipelines/      one folder per owner: model.py, dataset.py, train.py
 fusion/         reserved for later work; outside the current scoring scope
 demo/           planned native Python webcam app (scaffold)
-web/            implemented browser demo; models are mocks until checkpoints exist
+web/            implemented browser demo; C is real, A / B are mocks until checkpoints exist
 configs/        one YAML per pipeline (starting values are [GUESS])
 notebooks/      Colab / Kaggle launchers (clone, install, set data root, run train)
 results/        runs.csv: one row per kept run
@@ -62,8 +64,9 @@ cp .env.example .env               # set TSL_DATA_ROOT
 ```
 
 Python >= 3.10. The launchers in `notebooks/` provide Colab/Kaggle setup templates.
-Pipeline A trains with `python -m pipelines.a_stgcn.train`; B and C training
-commands become usable after their TODO implementations are completed. Copy `.env.example` to `.env` on Windows using your editor or
+Pipeline A trains with `python -m pipelines.a_stgcn.train` and Pipeline C with
+`python -m pipelines.c_light.train`; B's training command becomes usable after
+its TODO implementation is completed. Copy `.env.example` to `.env` on Windows using your editor or
 `Copy-Item .env.example .env`.
 
 The current scoring CLI uses explicit paths and does not load `.env` or expand
@@ -73,17 +76,25 @@ command-line overrides. The scoring CLI does not call that loader.
 
 ## Web demo
 
-A browser page that runs pipelines A / B / C live from the webcam. It shows top-1 / top-5, a history of recognised words, and MediaPipe time and model time per model, separately.
+A browser page laid out like a sign-language lesson. Pick a word from the dataset on the left, and an example clip of that sign plays next to your webcam so you can copy it. Pipelines A / B / C predict live from the webcam as before. The page shows top-1 / top-5, a history of recognised words, and MediaPipe time and model time per model, separately. The prediction does not depend on the chosen word.
 
 ```bash
 pip install -e ".[web]"
-uvicorn web.app:app --reload       # open http://localhost:8000, press Start
+brew install ffmpeg                # or apt install ffmpeg: needed to play the example clips
+uvicorn web.app:app --reload       # open http://localhost:8000, pick a word, press Start
 ```
 
 Switch models with the dropdown or keys `1` / `2` / `3` (= A / B / C), without restarting the server.
+`←` / `→` change the word, `R` replays the example and `/` focuses the word search. Words are grouped by category (the topic code in the video ID, e.g. `25` = sports in `01_25_0918`), in the dataset's own order within each category; the dropdown under the search box shows one category. The ไทย / EN button (or `L`) switches word names between Thai and English, in the list and the prediction panel. Thai names are display-only, from [web/glosses_th.json](web/glosses_th.json); the model, labels and logits keep the dataset's English glosses. The example can be slowed to 0.5× or 0.75× and is mirrored by default, so the signer's hands are on the same side as your mirrored camera image.
+
+**Example clips** ([web/reference.py](web/reference.py)):
+- They come from the **train split only**. Validation and test videos are never shown.
+- They are read from `TSL_VIDEOS_DIR`, otherwise `$TSL_DATA_ROOT/raw/`, otherwise `./TSL-ONE-S/`.
+- TSL-ONE-S videos are MPEG-4 Part 2, which browsers can't play. Each clip is transcoded to H.264 with `ffmpeg` (on `PATH`, or `TSL_FFMPEG`) the first time it is opened. It is then cached in `TSL_MODEL_CACHE/reference/` (default `~/.cache/tsl/reference/`), outside the repo.
+- These are private signer videos. The server sends them only to a browser on the same machine (`/api/reference/...` answers 403 for other hosts). Do not set `TSL_WEB_SHARE_CLIPS=1` or expose the server publicly, and never commit or share the cache.
 The first run downloads the MediaPipe model file to `TSL_MODEL_CACHE` (default `~/.cache/tsl/`, set in `.env`; shared with extraction).
 
-**Models** are registered in [web/models.json](web/models.json). All three are `mock` until the pipelines have checkpoints.
+**Models** are registered in [web/models.json](web/models.json). C uses its trained checkpoint `$TSL_DATA_ROOT/checkpoints/c_light_v2/best.onnx` (backend `c_light`, needs `pip install -e ".[light]"` for ONNX Runtime). A and B are `mock` (random output, marked `[mock]` in the dropdown) until their pipelines have checkpoints. Without the checkpoint, C reports a load error in the page: switch to A / B or set `TSL_DATA_ROOT`.
 - `input`: `keypoints` (A, C) or `rgb` (B, upper-body crop).
 - `config`: the pipeline YAML; `frames`, `joints` (A, C) and `size` (B) are read from it.
 - `backend`: a class from `BACKENDS` in [web/predictor.py](web/predictor.py), `mock` or `torch` (`TorchPredictor` is still a template). Other fields such as `checkpoint` go to its constructor.
@@ -91,6 +102,8 @@ The first run downloads the MediaPipe model file to `TSL_MODEL_CACHE` (default `
   With no local manifest, the loader uses source JSON gloss order; obtain the
   shared manifest before official evaluation. Logits always include their actual
   output gloss order so the scorer can align columns.
+
+**Predicts only while you sign** ([web/activity.py](web/activity.py)): signing starts when a hand's wrist rises above a line half a shoulder width below the shoulders for 3 frames in a row, and ends after 0.6 s with no raised hand. Between signs the page shows "Raise your hands to sign" and keeps the last result dimmed as "Last sign". When a sign ends, one final prediction covers the whole sign; it goes into History if the streak didn't already add a word. The threshold comes from TSL-ONE-S keypoints: the highest wrist is at shoulder level mid-sign (median) and about 0.5 to 0.7 shoulder widths lower at rest. Untick "Wait for signing" to predict all the time, as before. Without working MediaPipe the gate is off.
 
 **How a clip is built:** the server keeps the last 2.5 s of webcam frames and runs MediaPipe Holistic on each frame once. Each model then gets `frames` samples spread evenly over that window:
 - keypoints: `(T, J, 4)`: `tsl.keypoints.prepare()` on every frame of the window, then resampled to `T`;

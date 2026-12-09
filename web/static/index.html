@@ -3,34 +3,90 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TSL Live Demo</title>
+  <title>TSL Sign Tutor</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
   <header class="topbar">
-    <h1>TSL Live Demo</h1>
+    <h1>TSL Sign Tutor</h1>
     <div class="controls">
       <label class="field">
         <span>Model</span>
         <select id="model-select" disabled></select>
       </label>
-      <span class="hint">Press 1 / 2 / 3 to switch models</span>
+      <span class="hint">1 / 2 / 3 switch models · ← / → words · R replay · L ไทย/EN</span>
       <button id="start-btn" class="btn primary">Start</button>
     </div>
   </header>
 
   <main class="layout">
-    <section class="camera-panel">
-      <div class="video-wrap">
-        <video id="video" autoplay playsinline muted></video>
-        <div id="video-overlay" class="video-overlay">Press Start to open the camera</div>
+    <aside class="lesson-list">
+      <div class="lesson-head">
+        <div class="label">Words <span id="word-count" class="hint"></span></div>
+        <div class="seg" id="lang-toggle" title="Word language (L)">
+          <button class="btn small" data-lang="th">ไทย</button>
+          <button class="btn small" data-lang="en">EN</button>
+        </div>
+      </div>
+      <input id="word-search" type="search" placeholder="Search words  ( / )" autocomplete="off">
+      <select id="cat-filter" class="cat-filter" aria-label="Category"></select>
+      <ul id="word-list" class="word-list"></ul>
+    </aside>
+
+    <section class="stage">
+      <div class="card reference">
+        <div class="card-head">
+          <div>
+            <div class="label">Copy this sign</div>
+            <div id="ref-word" class="ref-word">—</div>
+            <div id="ref-word-alt" class="ref-word-alt"></div>
+          </div>
+          <div class="ref-nav">
+            <button id="prev-word" class="btn small" title="Previous word (←)">‹ Prev</button>
+            <button id="next-word" class="btn small" title="Next word (→)">Next ›</button>
+          </div>
+        </div>
+        <div class="stage-videos">
+          <figure class="pane">
+            <figcaption>Example</figcaption>
+            <div class="video-wrap ref-wrap">
+              <video id="ref-video" class="mirrored" muted loop autoplay playsinline></video>
+              <div id="ref-overlay" class="video-overlay">Pick a word on the left to see how it's signed</div>
+            </div>
+          </figure>
+          <figure class="pane">
+            <figcaption>
+              <span>You</span>
+              <label class="toggle" title="Only predict while your hands are raised; off = predict all the time">
+                <input id="gate" type="checkbox" checked> Wait for signing
+              </label>
+            </figcaption>
+            <div class="video-wrap">
+              <video id="video" class="mirrored" autoplay playsinline muted></video>
+              <div id="sign-state" class="sign-state" hidden></div>
+              <div id="video-overlay" class="video-overlay">Press Start to open the camera</div>
+            </div>
+          </figure>
+        </div>
+        <div class="ref-controls">
+          <button id="ref-replay" class="btn small" title="Replay (R)">⟲ Replay</button>
+          <div class="seg" id="ref-speed">
+            <button class="btn small" data-rate="0.5">0.5×</button>
+            <button class="btn small" data-rate="0.75">0.75×</button>
+            <button class="btn small active" data-rate="1">1×</button>
+          </div>
+          <label class="toggle" title="Flip the example so the signer's hands appear on the same side as your mirrored camera">
+            <input id="ref-mirror" type="checkbox" checked> Mirror
+          </label>
+          <div id="ref-examples" class="seg examples"></div>
+        </div>
       </div>
       <canvas id="capture" hidden></canvas>
     </section>
 
     <section class="result-panel">
       <div class="card top1">
-        <div class="label">Prediction</div>
+        <div id="top1-label" class="label">Prediction</div>
         <div id="top1-gloss" class="top1-gloss">—</div>
         <div id="top1-prob" class="top1-prob"></div>
       </div>
@@ -46,8 +102,8 @@
           <button id="clear-btn" class="btn small">Clear</button>
         </div>
         <div class="settings">
-          <label>Minimum confidence <output id="thr-out">0.50</output>
-            <input id="thr" type="range" min="0.1" max="0.95" step="0.05" value="0.5">
+          <label>Minimum confidence <output id="thr-out">0.20</output>
+            <input id="thr" type="range" min="0.05" max="0.95" step="0.05" value="0.2">
           </label>
           <label>Repeats in a row <output id="stable-out">3</output>
             <input id="stable" type="range" min="1" max="8" step="1" value="3">

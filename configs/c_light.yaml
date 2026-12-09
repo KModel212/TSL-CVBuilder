@@ -1,14 +1,41 @@
 # Starting values from the proposal (Section 6), all [GUESS]
-run_name: c_light_cnn
+run_name: c_light_v2        # checkpoints/<run_name>/ ; change it when you change the config
+pipeline: C                 # scoring tokens (docs/scoring.md): logits C_Denchanon_seed<n>_{val,test}_logits.npy
+owner: Denchanon
 keypoints: mediapipe
-joints: upper68           # tsl.keypoints.JOINT_SETS: upper68 | mp75
-model: cnn1d              # or gru
+
+# input features (features.py); stored in the checkpoint, the demo reads them from there
+joints: upper68             # tsl.keypoints.JOINT_SETS: upper68 | mp75 (the web demo reads this too)
+frames: 48                  # sweep 2026-12-08: 81.8% val mean of 3 seeds vs 80.6% at 32 (pipelines/c_light/README.md)
+use_z: false                # MediaPipe z is noisy
+motion: true                # add frame-to-frame differences
+conf_threshold: 0.5         # points below this become zeros
+
+model: cnn1d                # or gru
 embed_dim: 192
-blocks: 3
-kernel: 5
+blocks: 3                   # cnn1d
+kernel: 5                   # cnn1d, odd
+gru: {hidden: 192, layers: 2}
 dropout: 0.3
-frames: 32
+
 optimizer: {name: adamw, lr: 1.0e-3, weight_decay: 0.05}
+schedule: cosine            # cosine | one_cycle | constant
+label_smoothing: 0.1
 epochs: 80
 batch_size: 64
+workers: 0                  # DataLoader workers (clips are already in memory)
+
+augment:                    # training only
+  rotate_deg: 15
+  scale: [0.85, 1.15]
+  shear: 0.15
+  temporal_crop: [0.8, 1.0]
+  hand_drop: 0.1
+  hflip: 0.0                # mirror with the hands swapped (tsl.keypoints.hflip)
+
+distill:                    # proposal 7b; off until the A+B teacher exists
+  teacher: null             # .npy (3327, 184) teacher probabilities, tsl.data.load_split('train') order
+  alpha: 0.7                # weight of the teacher loss
+  temperature: 2.0          # the temperature the teacher probabilities were softened with
+
 seed: 0

@@ -26,7 +26,7 @@ The live checklist also shows the file and notes for each task.
 | ✅ | List the 4 + 4 mismatched clip IDs | KModel212 | 1 |
 | ⬜ | Resolve the mismatched clips with the data owner | KModel212 | 2 |
 | ✅ | Official split loader | KModel212 | 1 |
-| 🔄 | Create and commit the evaluation manifest | NoHaxJustTuL | 1 |
+| ✅ | Create and share the evaluation manifest | KModel212 | 1 |
 | ✅ | MediaPipe extraction code | NoHaxJustTuL | 1 |
 | ✅ | Shared keypoint preparation | NoHaxJustTuL | 1 |
 | ✅ | Run MediaPipe on the 4,148 labelled clips | NoHaxJustTuL | 2 |
@@ -71,23 +71,27 @@ The live checklist also shows the file and notes for each task.
 
 | | Task | Day |
 |---|---|---|
-| ⬜ | Dataset with normalization and motion | 1 |
-| ⬜ | First 1D-CNN / GRU run | 2 |
-| ⬜ | Tune speed vs accuracy on CPU | 3 |
-| ⬜ | Export to ONNX and re-measure | 4 |
-| ⬜ | Freeze, test once, save logits (3 seeds) | 5 |
-| ⬜ | Write findings | 6 |
+| ✅ | Dataset with normalization and motion | 1 |
+| ✅ | First 1D-CNN / GRU run | 2 |
+| ✅ | Tune speed vs accuracy on CPU | 3 |
+| ✅ | Export to ONNX and re-measure | 4 |
+| ✅ | Freeze, test once, save logits (3 seeds) | 5 |
+| ✅ | Write findings | 6 |
+
+Sweep chose frames=48 (cnn1d, 240k params): 81.8% val top-1, mean of 3 seeds, against 80.6% for the old 32 frames; every config runs under 1.3 ms/clip in ONNX. Details in pipelines/c_light/README.md. Default model c_light_v2 (best.onnx, 0.23 ms/clip in ONNX Runtime, dev timing) runs in the web demo. Final (c_light_v2, seeds 0-2, logged in results/runs.csv): test top-1 83.47% ± 0.69, top-5 95.99% ± 0.35, val top-1 81.84% ± 1.05; model 0.40 ms/clip (ONNX, batch 1) and MediaPipe 2,535 ms/clip (43.6 ms/frame), both on a MacBook Air M3 8 GB. Seed 0's test inference ran twice (accidental identical rerun, disclosed in its report). Findings: pipelines/c_light/FINDINGS.md.
 
 ## Demo
 
 | | Task | Owner | Day |
 |---|---|---|---|
 | ✅ | Browser demo (mock models) | Denchanon | 1 |
-| ⬜ | Load real checkpoints in web demo | Unassigned | 6 |
-| ⬜ | Measure real rest-pose positions (optional) | Denchanon | 3 |
-| ⬜ | Rest-pose segmenter | Denchanon | 4 |
+| 🔄 | Load real checkpoints in web demo | Denchanon (C) | 6 |
+| ✅ | Measure real rest-pose positions (optional) | Denchanon | 3 |
+| ✅ | Rest-pose segmenter | Denchanon | 4 |
 | ⬜ | Webcam demo app | Denchanon | 4 |
 | ⬜ | Measure delay, test with new people | Denchanon | 6 |
+
+Rest pose and segmenter are in the web demo, [web/activity.py](web/activity.py): wrist heights measured on 400 train clips (mid-sign median at shoulder level, rest 0.46-0.67 shoulder widths lower); a sign starts after 3 hands-up frames and ends after 0.6 s without one. demo/segmenter.py (native app) is still a scaffold.
 
 ## Final stage
 

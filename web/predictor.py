@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import random
 import time
+from collections.abc import Callable
 from typing import Protocol
 
 import numpy as np
@@ -103,7 +104,15 @@ class TorchPredictor:
         raise NotImplementedError
 
 
-BACKENDS: dict[str, type] = {
+def _c_light(**kwargs: object) -> Predictor:
+    """Pipeline C (pipelines/c_light/predictor.py), imported only when a model uses it."""
+    from pipelines.c_light.predictor import CLightPredictor
+
+    return CLightPredictor(**kwargs)
+
+
+BACKENDS: dict[str, Callable[..., Predictor]] = {
     "mock": MockPredictor,
     "torch": TorchPredictor,
+    "c_light": _c_light,
 }
