@@ -12,12 +12,13 @@ python -m pipelines.c_light.train --set model=gru run_name=c_light_gru          
 python -m pipelines.c_light.export_onnx --checkpoint $TSL_DATA_ROOT/checkpoints/c_light_v2/best.pt
 python -m pipelines.c_light.benchmark  --checkpoint $TSL_DATA_ROOT/checkpoints/c_light_v2/best.pt \
     --hardware "describe the demo laptop"
+python -m pipelines.c_light.error_analysis                                       # val error analysis
 python -m pytest tests/test_c_light.py
 ```
 
 Then score with the command `train` prints (`python -m tsl.metrics score ...`, add `--benchmark`).
 Follow the [shared scoring guide](../../docs/scoring.md). The scorer writes `results/runs.csv`, so do not add rows by hand.
-Record findings in proposal Section 9.3; the current text is in [FINDINGS.md](FINDINGS.md).
+Record findings in proposal Section 9.3; the current text is in [FINDINGS.md](FINDINGS.md). The validation error analysis is in [ERROR_ANALYSIS.md](ERROR_ANALYSIS.md).
 
 ## Input
 

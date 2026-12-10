@@ -104,3 +104,4 @@ Rest pose and segmenter are in the web demo, [web/activity.py](web/activity.py):
 | ✅ | Distilled student (C) | NoHaxJustTuL | 6 |
 | ✅ | Publish final weights (A, CKD) | NoHaxJustTuL | 6 |
 | ✅ | Results table and findings | Everyone | 6 |
+| ✅ | Pipeline C error analysis (val) | NoHaxJustTuL | 6 |

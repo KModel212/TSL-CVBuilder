@@ -209,3 +209,23 @@ def test_sweep_expand_seeds():
                     ("c_sweep_b2_s2", ["frames=32", "blocks=2", "run_name=c_sweep_b2_s2", "seed=2"])]
     with pytest.raises(SystemExit, match="not in GRID"):
         sweep.expand(sweep.GRID, ["nope"], None)
+
+
+def test_error_analysis_counts_pairs_and_stability():
+    from pipelines.c_light.error_analysis import analyse
+
+    # 4 clips, 3 classes; class 0 and 1 in topic 08, class 2 in topic 25
+    y = np.array([0, 1, 2, 2])
+    eye = np.eye(3) * 0.8 + 0.1  # row k: confident in class k
+    seed_a = eye[[0, 0, 2, 2]]        # clip 1 wrong (1 -> 0)
+    seed_b = eye[[0, 0, 2, 1]]        # clip 1 wrong again, clip 3 wrong (2 -> 1)
+    r = analyse([seed_a, seed_b], y, ["x", "y", "z"], np.array(["08", "08", "25", "25"]),
+                np.array(["01", "02", "01", "02"]), ["01_08_0001", "02_08_0002", "01_25_0003", "02_25_0003"],
+                compare={"A": [eye[[0, 1, 2, 2]]]})
+    assert r["clips_by_seeds_correct"] == {"0": 1, "1": 1, "2": 2}
+    assert r["errors"] == 3
+    assert r["top_pairs"][0] == {"a": "x", "b": "y", "errors": 2}
+    assert r["errors_within_topic_by_topic"]["family"] == {"errors": 2, "within_pct": 100.0}
+    assert r["errors_within_topic_by_topic"]["sports"] == {"errors": 1, "within_pct": 0.0}
+    assert [c["video_id"] for c in r["always_wrong_clips"]] == ["02_08_0002"]
+    assert r["A_on_C"]["always_wrong_acc"] == 100.0
