@@ -1,0 +1,13 @@
+{
+  "name": "tsl-browser-demo",
+  "private": true,
+  "type": "module",
+  "description": "Libraries for the static demo (build.py copies them into the site) and onnxruntime-node for the parity test.",
+  "dependencies": {
+    "@mediapipe/tasks-vision": "1.3.0",
+    "onnxruntime-web": "1.31.1"
+  },
+  "devDependencies": {
+    "onnxruntime-node": "1.31.1"
+  }
+}

@@ -46,3 +46,4 @@ dist/
 # Transient files used while updating the shared results log
 /results/*.csv.lock
 /results/*.csv.*.tmp
+node_modules/
