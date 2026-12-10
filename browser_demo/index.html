@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TSL Sign CV Builder: Thai sign language demo</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>TSL Sign CV Builder</h1>
+    <div class="controls">
+      <label class="field" id="model-field">
+        <span>Model</span>
+        <select id="model-select" disabled></select>
+      </label>
+      <button id="start-btn" class="btn primary">Start</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="lesson-list">
+      <div class="lesson-head">
+        <div class="label">Words <span id="word-count" class="hint"></span></div>
+        <div class="seg" id="lang-toggle" title="Word language (L)">
+          <button class="btn small" data-lang="th">ไทย</button>
+          <button class="btn small" data-lang="en">EN</button>
+        </div>
+      </div>
+      <input id="word-search" type="search" placeholder="Search words  ( / )" autocomplete="off">
+      <select id="cat-filter" class="cat-filter" aria-label="Category"></select>
+      <ul id="word-list" class="word-list"></ul>
+    </aside>
+
+    <section class="stage">
+      <div class="card reference">
+        <div class="card-head">
+          <div>
+            <div class="label">Copy this sign</div>
+            <div id="ref-word" class="ref-word">—</div>
+            <div id="ref-word-alt" class="ref-word-alt"></div>
+          </div>
+          <div class="ref-nav">
+            <button id="prev-word" class="btn small" title="Previous word (←)">‹ Prev</button>
+            <button id="next-word" class="btn small" title="Next word (→)">Next ›</button>
+          </div>
+        </div>
+        <div class="stage-videos">
+          <figure class="pane">
+            <figcaption>Example</figcaption>
+            <div class="video-wrap ref-wrap">
+              <video id="ref-video" class="mirrored" muted loop autoplay playsinline></video>
+              <div id="ref-overlay" class="video-overlay">Pick a word on the left to see how it's signed</div>
+            </div>
+          </figure>
+          <figure class="pane">
+            <figcaption>
+              <span>You</span>
+              <span class="cap-toggles">
+                <label class="toggle" title="Only predict while your hands are raised; off = predict all the time">
+                  <input id="gate" type="checkbox" checked> Wait for signing
+                </label>
+                <label class="toggle" title="Draw the MediaPipe landmarks the models see over your camera">
+                  <input id="show-skel" type="checkbox" checked> Skeleton
+                </label>
+              </span>
+            </figcaption>
+            <div class="video-wrap">
+              <video id="video" class="mirrored" autoplay playsinline muted></video>
+              <canvas id="skeleton" class="skeleton mirrored"></canvas>
+              <div id="sign-state" class="sign-state" hidden></div>
+              <div id="video-overlay" class="video-overlay">Press Start to open the camera</div>
+            </div>
+          </figure>
+        </div>
+        <div class="ref-controls">
+          <button id="ref-replay" class="btn small" title="Replay (R)">⟲ Replay</button>
+          <div class="seg" id="ref-speed">
+            <button class="btn small" data-rate="0.5">0.5×</button>
+            <button class="btn small" data-rate="0.75">0.75×</button>
+            <button class="btn small active" data-rate="1">1×</button>
+          </div>
+          <label class="toggle" title="Flip the example so the signer's hands appear on the same side as your mirrored camera">
+            <input id="ref-mirror" type="checkbox" checked> Mirror
+          </label>
+          <div id="ref-examples" class="seg examples"></div>
+        </div>
+      </div>
+      <canvas id="capture" hidden></canvas>
+    </section>
+
+    <section class="result-panel">
+      <div class="card top1">
+        <div id="top1-label" class="label">Prediction</div>
+        <div id="top1-gloss" class="top1-gloss">—</div>
+        <div id="top1-prob" class="top1-prob"></div>
+      </div>
+
+      <div class="card">
+        <div class="label">Top 5</div>
+        <ol id="topk" class="topk"></ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="statusbar">
+    <span>Engine: <b id="st-conn">—</b></span>
+    <span>Model: <b id="st-model">—</b></span>
+    <span>FPS: <b id="st-fps">0</b></span>
+    <span>MediaPipe: <b id="st-mp">—</b></span>
+    <span>Model time: <b id="st-lat">—</b></span>
+    <span>Buffer: <b id="st-buf">—</b></span>
+    <span class="det">Detected:
+      <b id="det-pose" class="det-chip">body</b>
+      <b id="det-left" class="det-chip">left hand</b>
+      <b id="det-right" class="det-chip">right hand</b>
+    </span>
+    <span id="st-msg" class="msg"></span>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

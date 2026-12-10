@@ -123,6 +123,8 @@ The first run downloads the MediaPipe model file to `TSL_MODEL_CACHE` (default `
 
 Frames stay on the machine running the server: the browser sends JPEGs over the WebSocket `/ws/predict` and nothing is saved.
 
+**Public, serverless version:** [browser_demo/](browser_demo/README.md) builds the same page as a static site that runs MediaPipe and the CKD model in the visitor's browser, with only the `data/preview_demo/` clips as examples. It can be hosted for free on a Hugging Face Static Space.
+
 ## Data
 
 `data/tsl_one_s_dataset.json` (labels + confirmed official signer-independent split) is versioned in the repo. Private inputs and outputs live under `TSL_DATA_ROOT` and stay out of Git:
