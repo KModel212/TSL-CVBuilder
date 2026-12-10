@@ -1,18 +1,21 @@
-"""Pipeline C error analysis on VALIDATION logits (no inference, nothing scored or logged).
+"""Pipeline C error analysis on SAVED logits (no inference, nothing scored or logged).
 
     python -m pipelines.c_light.error_analysis \
-        [--runs c_diag_seed0 c_diag_seed1 c_diag_seed2] [--out PATH]
+        [--split val|test] [--runs RUN ...] [--out PATH]
 
-- Reads C val logits from TSL_DATA_ROOT/logits/<run>/C_<owner>_seed<n>_val_logits.npy
+- Reads C logits from TSL_DATA_ROOT/logits/<run>/C_<owner>_seed<n>_<split>_logits.npy
   (one run per seed, written by pipelines.c_light.train), aligned to the shared manifest
-  with tsl.logits.load_logits.
-- Compares with Pipeline A (TSL_DATA_ROOT/logits/A_NoHaxJustTuL_seed<n>_val_*) and CKD
-  (TSL_DATA_ROOT/logits/ckd_a70_t2_s<n>/) val logits when they exist.
+  with tsl.logits.load_logits. Default runs: the retrained c_diag_seed{0,1,2} for val, the
+  official final runs c_light_v2, c_light_v2_s1, c_light_v2_s2 for test.
+- Compares with Pipeline A (TSL_DATA_ROOT/logits/A_NoHaxJustTuL_seed<n>_<split>_*) and CKD
+  (TSL_DATA_ROOT/logits/ckd_a70_t2_s<n>/) logits of the same split when they exist.
 - Hand detection per clip comes from the raw MediaPipe cache (TSL_DATA_ROOT/keypoints/mediapipe).
-- Writes the full results as JSON (default TSL_DATA_ROOT/evaluation/c_error_analysis.json)
-  and prints a summary. The write-up is ERROR_ANALYSIS.md.
+- Writes the full results as JSON (default TSL_DATA_ROOT/evaluation/c_error_analysis.json,
+  c_error_analysis_test.json for test) and prints a summary. The write-ups are
+  ERROR_ANALYSIS.md (val) and ERROR_ANALYSIS_TEST.md (test).
 
-Validation only: test logits are never read, so nothing here can leak into tuning.
+--split test only re-reads the final runs' saved test logits: it is not new test inference
+(README Section 3.4). Use it to describe the final models, never to choose or tune one.
 """
 
 from __future__ import annotations
@@ -26,6 +29,9 @@ from pathlib import Path
 import numpy as np
 
 # Topic code = middle part of the video ID (e.g. 25 in 01_25_0918). Names are ours.
+# The official final C runs (results/runs.csv), seeds 0, 1, 2.
+FINAL_TEST_RUNS = ["c_light_v2", "c_light_v2_s1", "c_light_v2_s2"]
+
 TOPICS = {"01": "countries", "04": "places", "06": "numbers", "07": "alphabet",
           "08": "family", "13": "gender", "25": "sports", "28": "food"}
 
@@ -175,11 +181,11 @@ def analyse(probs: list[np.ndarray], y: np.ndarray, classes: list[str], topic: n
     return R
 
 
-def _load(directory: Path, stem: str, manifest: dict) -> np.ndarray:
+def _load(directory: Path, stem: str, manifest: dict, split: str) -> np.ndarray:
     from tsl.logits import load_logits
 
     z, _ = load_logits(directory / f"{stem}_logits.npy", directory / f"{stem}_video_ids.json",
-                       directory / f"{stem}_classes.json", manifest=manifest, split="val")
+                       directory / f"{stem}_classes.json", manifest=manifest, split=split)
     return softmax(z)
 
 
@@ -204,36 +210,46 @@ def main() -> None:
     from tsl.data import load_manifest
 
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--runs", nargs="+", default=[f"c_diag_seed{s}" for s in range(3)],
-                   help="C run names under TSL_DATA_ROOT/logits/, one per seed")
+    p.add_argument("--split", choices=("val", "test"), default="val")
+    p.add_argument("--runs", nargs="+",
+                   help="C run names under TSL_DATA_ROOT/logits/, one per seed (default: "
+                        "c_diag_seed0-2 for val, the final c_light_v2 runs for test)")
     p.add_argument("--owner", default="Denchanon")
-    p.add_argument("--out", type=Path, help="default: TSL_DATA_ROOT/evaluation/c_error_analysis.json")
+    p.add_argument("--out", type=Path, help="default: TSL_DATA_ROOT/evaluation/c_error_analysis"
+                                            "[_test].json")
     args = p.parse_args()
+    split = args.split
+    runs = args.runs or (FINAL_TEST_RUNS if split == "test" else [f"c_diag_seed{s}" for s in range(3)])
 
     manifest = load_manifest(config.manifest_path())
     logits = config.logits_dir()
-    clips = data.load_split("val")
+    clips = data.load_split(split)
     y = np.array([c.label for c in clips])
     vids = [c.video_id for c in clips]
 
     probs = []
-    for run in args.runs:
-        (f,) = (logits / run).glob(f"C_{args.owner}_seed*_val_logits.npy")
-        probs.append(_load(logits / run, f.name.removesuffix("_logits.npy"), manifest))
+    for run in runs:
+        (f,) = (logits / run).glob(f"C_{args.owner}_seed*_{split}_logits.npy")
+        probs.append(_load(logits / run, f.name.removesuffix("_logits.npy"), manifest, split))
     compare = {}
-    a = [s for s in range(3) if (logits / f"A_NoHaxJustTuL_seed{s}_val_logits.npy").exists()]
+    a = [s for s in range(3) if (logits / f"A_NoHaxJustTuL_seed{s}_{split}_logits.npy").exists()]
     if a:
-        compare["A"] = [_load(logits, f"A_NoHaxJustTuL_seed{s}_val", manifest) for s in a]
-    k = [s for s in range(3) if (logits / f"ckd_a70_t2_s{s}").exists()]
+        compare["A"] = [_load(logits, f"A_NoHaxJustTuL_seed{s}_{split}", manifest, split) for s in a]
+    k = [s for s in range(3)
+         if (logits / f"ckd_a70_t2_s{s}" / f"CKD_NoHaxJustTuL_seed{s}_{split}_logits.npy").exists()]
     if k:
-        compare["CKD"] = [_load(logits / f"ckd_a70_t2_s{s}", f"CKD_NoHaxJustTuL_seed{s}_val", manifest) for s in k]
+        compare["CKD"] = [_load(logits / f"ckd_a70_t2_s{s}", f"CKD_NoHaxJustTuL_seed{s}_{split}", manifest, split)
+                          for s in k]
     quality = _hand_quality(vids)
 
     R = analyse(probs, y, list(manifest["classes"]), np.array([v.split("_")[1] for v in vids]),
                 np.array([c.signer for c in clips]), vids, compare=compare,
                 hand_seen=quality[0] if quality else None, frames=quality[1] if quality else None)
-    R["runs"] = args.runs
-    out = args.out or config.evaluation_dir() / "c_error_analysis.json"
+    R["runs"] = runs
+    R["split"] = split
+    R["compared_with"] = sorted(compare)
+    suffix = "_test" if split == "test" else ""
+    out = args.out or config.evaluation_dir() / f"c_error_analysis{suffix}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(R, indent=1))
     for key in ("top1_per_seed", "seedavg_top1", "clips_by_seeds_correct", "errors_within_topic_pct",
