@@ -1,6 +1,6 @@
 # Pipeline C error analysis (validation)
 
-What `c_light_v2` gets wrong, and why. Validation only: no test logits were read, so none of this can leak into tuning. Results come from [error_analysis.py](error_analysis.py).
+What `c_light_v2` gets wrong, and why. Validation only: no test logits were read, so none of this can leak into tuning. Results come from [error_analysis.py](error_analysis.py). The test-split analysis of the final runs, done after the models were final, is in [ERROR_ANALYSIS_TEST.md](ERROR_ANALYSIS_TEST.md).
 
 ```bash
 python -m pipelines.c_light.error_analysis --runs c_diag_seed0 c_diag_seed1 c_diag_seed2
