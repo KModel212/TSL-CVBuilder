@@ -68,3 +68,4 @@ Test is reported only for the final model. Single-seed rows are one seed. Rows o
 
 - Measure the delay from a sign to its prediction in the live demo, and test with new people.
 - Distillation is done: `c_light_v2` trained as the student of Pipeline A (CKD) reaches 85.43% ± 0.91 test top-1. See [fusion/README.md](../../fusion/README.md).
+- Error analysis (validation, 3 retrained seeds): most errors are near-identical sign pairs such as kinship terms, Thai vowels and egg types, not keypoint failures. Distillation mostly made C stable across seeds. See [ERROR_ANALYSIS.md](ERROR_ANALYSIS.md).
